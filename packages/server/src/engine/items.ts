@@ -10,7 +10,7 @@
 export function itemMatches(item: unknown, criteria: unknown): boolean {
   if (criteria !== null && typeof criteria === 'object' && !Array.isArray(criteria)) {
     if (item === null || typeof item !== 'object' || Array.isArray(item)) return false;
-    return Object.entries(criteria).every(([k, v]) => itemMatches((item as Record<string, unknown>)[k], v));
+    return Object.entries(criteria).every(([k, v]) => itemMatches(Object.hasOwn(item, k) ? (item as Record<string, unknown>)[k] : undefined, v));
   }
   if (Array.isArray(criteria)) return JSON.stringify(item) === JSON.stringify(criteria);
   if (item === null || item === undefined || criteria === null || criteria === undefined) return item === criteria;
@@ -49,7 +49,14 @@ export function criteriaFromArgs(a: unknown[]): unknown {
 
 function setDotted(obj: Record<string, unknown>, path: string, value: unknown) {
   const parts = path.split('.');
+  // field names may come from templates: never walk into a prototype (`__proto__.x` would pollute Object.prototype)
+  if (parts.some((p) => RESERVED.has(p))) throw new Error(`Campo non valido nel criterio: "${path}"`);
   let cur: Record<string, unknown> = obj;
-  for (const p of parts.slice(0, -1)) cur = (cur[p] ??= {}) as Record<string, unknown>;
+  for (const p of parts.slice(0, -1)) {
+    if (!Object.hasOwn(cur, p) || cur[p] === null || typeof cur[p] !== 'object') cur[p] = {};
+    cur = cur[p] as Record<string, unknown>;
+  }
   cur[parts[parts.length - 1]] = value;
 }
+
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);

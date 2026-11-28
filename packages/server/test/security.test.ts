@@ -6,7 +6,9 @@ import { createMokie, type Mokie } from '../src/app.ts';
 import { hostnameOf, isHostAllowed } from '../src/admin/guard.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db/index.ts';
+import { itemMatches } from '../src/engine/items.ts';
 import { parseCookies, parseQuery } from '../src/engine/request.ts';
+import { render } from '../src/engine/template.ts';
 import { getIn, InvalidStatePathError, StateStore } from '../src/state/store.ts';
 
 let m: Mokie;
@@ -82,6 +84,16 @@ describe('state: prototype pollution', () => {
     expect(({} as any).status).toBeUndefined();
     // the state is unchanged (the failing effects were rolled back) and the server keeps working
     expect((await inject('GET', '/_admin/api/state')).json()).toEqual({ orders: { A1: { status: 'SHIPPED' } } });
+  });
+
+  it('does not let find/filter criteria walk into a prototype', () => {
+    const ctx = { list: [{ cf: 'A' }], query: { field: '__proto__.polluted' } };
+    expect(() => render(`{{#each (filter list query.field 'x')}}{{/each}}`, ctx)).toThrow(/Campo non valido/);
+    expect(() => render(`{{find list 'constructor.prototype.x' 1}}`, ctx)).toThrow(/Campo non valido/);
+    expect(polluted()).toEqual([]);
+    expect(render(`{{json (find list 'cf' 'A')}}`, ctx)).toBe('{"cf":"A"}');
+    // criteria keys only match own fields of the elements
+    expect(itemMatches({ a: 1 }, { constructor: {} })).toBe(false);
   });
 
   it('keeps __proto__ as a plain key in query and cookies', () => {

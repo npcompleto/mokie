@@ -37,6 +37,10 @@ un mock scrive, gli altri leggono.</p>
 <h2 id="percorsi">Percorsi<a class="anchor" href="#percorsi">#</a></h2>
 <p>Ci si riferisce a una parte dello stato con un percorso puntato: <code>orders.A1.status</code>, <code>cart.items</code>,
 <code>users[0].name</code>. I percorsi accettano template: <code>orders.{{params.id}}</code>.</p>
+<p>I segmenti <code>__proto__</code>, <code>constructor</code> e <code>prototype</code> sono riservati: siccome i percorsi
+contengono spesso dati della richiesta, una chiamata come <code>PUT /orders/__proto__</code> risponde <strong>400</strong>
+invece di modificare lo stato. In lettura si seguono solo le chiavi dello stato, mai proprietà ereditate come
+<code>constructor</code> o <code>toString</code>. Lo stesso vale per i campi dei <a href="#criteri">criteri</a>.</p>
 
 <h2 id="effetti">Effetti<a class="anchor" href="#effetti">#</a></h2>
 <p>Gli effetti sono modifiche dichiarative allo stato, definite nella tab <strong>Effetti sullo stato</strong> di un mock
