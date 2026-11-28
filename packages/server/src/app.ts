@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { openDb } from './db/index.ts';
@@ -17,12 +17,17 @@ export type Mokie = {
   bus: Bus;
   engine: Engine;
   testData: TestData;
-  /** single HTTP server: proxy/mock on every path, admin UI + API under /_admin/ */
+  /** main HTTP server: proxy/mock on every path, plus the admin UI + API under /_admin/ unless adminPort is set */
   app: FastifyInstance;
+  /** server answering /_admin/: the same instance as `app`, or a separate one when config.adminPort is set */
+  adminApp: FastifyInstance;
   close: () => Promise<void>;
 };
 
 const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+
+const newServer = () =>
+  Fastify({ logger: false, bodyLimit: 50 * 1024 * 1024, exposeHeadRoutes: false, routerOptions: { maxParamLength: 2048 } });
 
 export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const db = openDb(config.dbPath);
@@ -35,7 +40,9 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const testData = new TestData(repos, state);
   testData.loadOnStart();
 
-  const app = Fastify({ logger: false, bodyLimit: 50 * 1024 * 1024, exposeHeadRoutes: false, routerOptions: { maxParamLength: 2048 } });
+  const app = newServer();
+  const separateAdmin = config.adminPort !== undefined;
+  const adminApp = separateAdmin ? newServer() : app;
   const mokie: Mokie = {
     config,
     repos,
@@ -44,13 +51,63 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
     engine,
     testData,
     app,
+    adminApp,
     close: async () => {
       await app.close();
+      if (separateAdmin) await adminApp.close();
       db.close();
     },
   };
 
-  // ---------- admin: UI + API under /_admin/ (own encapsulated context, JSON body parser) ----------
+  await registerAdmin(adminApp, mokie);
+  if (separateAdmin) {
+    // the admin lives on its own port: on the main port /_admin/ is reserved and answers 404 (never proxied)
+    const notFound = async (_req: unknown, reply: FastifyReply) => reply.code(404).send({ error: 'not found' });
+    app.route({ method: ALL_METHODS, url: ADMIN_PREFIX, handler: notFound });
+    app.route({ method: ALL_METHODS, url: `${ADMIN_PREFIX}/*`, handler: notFound });
+    // convenience on the admin port: / → /_admin/ (everything else there is a plain 404)
+    adminApp.get('/', async (_req, reply) => reply.redirect(`${ADMIN_PREFIX}/`));
+  }
+
+  // ---------- proxy / mock engine: every other path (own context, raw body) ----------
+  await app.register(async (proxy) => {
+    proxy.removeAllContentTypeParsers();
+    proxy.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
+    proxy.route({
+      method: ALL_METHODS,
+      url: '/*',
+      handler: async (req, reply) => {
+        const out = await engine.handle({
+          method: req.method,
+          url: req.raw.url ?? req.url,
+          headers: req.headers,
+          rawHeaders: req.raw.rawHeaders,
+          rawBody: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+          remoteAddress: req.ip,
+          protocol: req.protocol as 'http' | 'https',
+        });
+        if (out.rawHeaders) {
+          // passthrough: write the backend's status line and headers exactly as received (Fastify would lower-case them)
+          reply.hijack();
+          const res = reply.raw;
+          res.sendDate = false;
+          res.writeHead(out.status, out.statusMessage || undefined, out.rawHeaders);
+          res.end(req.method === 'HEAD' ? undefined : out.body);
+          return reply;
+        }
+        reply.code(out.status);
+        for (const [k, v] of Object.entries(out.headers)) reply.header(k, v);
+        return reply.send(out.body);
+      },
+    });
+  });
+
+  return mokie;
+}
+
+/** Admin UI + API under /_admin/ (own encapsulated context, JSON body parser). */
+async function registerAdmin(app: FastifyInstance, mokie: Mokie) {
+  const { config } = mokie;
   await app.register(
     async (admin) => {
       registerAdminRoutes(admin, mokie);
@@ -91,39 +148,4 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
   if (!app.hasRoute({ method: 'GET', url: ADMIN_PREFIX })) {
     app.get(ADMIN_PREFIX, async (_req, reply) => reply.redirect(`${ADMIN_PREFIX}/`));
   }
-
-  // ---------- proxy / mock engine: every other path (own context, raw body) ----------
-  await app.register(async (proxy) => {
-    proxy.removeAllContentTypeParsers();
-    proxy.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
-    proxy.route({
-      method: ALL_METHODS,
-      url: '/*',
-      handler: async (req, reply) => {
-        const out = await engine.handle({
-          method: req.method,
-          url: req.raw.url ?? req.url,
-          headers: req.headers,
-          rawHeaders: req.raw.rawHeaders,
-          rawBody: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
-          remoteAddress: req.ip,
-          protocol: req.protocol as 'http' | 'https',
-        });
-        if (out.rawHeaders) {
-          // passthrough: write the backend's status line and headers exactly as received (Fastify would lower-case them)
-          reply.hijack();
-          const res = reply.raw;
-          res.sendDate = false;
-          res.writeHead(out.status, out.statusMessage || undefined, out.rawHeaders);
-          res.end(req.method === 'HEAD' ? undefined : out.body);
-          return reply;
-        }
-        reply.code(out.status);
-        for (const [k, v] of Object.entries(out.headers)) reply.header(k, v);
-        return reply.send(out.body);
-      },
-    });
-  });
-
-  return mokie;
 }

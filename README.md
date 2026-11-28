@@ -15,8 +15,10 @@ client ──► :8080 ┼─ /__mokie/p/*    pagine interattive dei flussi
                                     └─ SQLite: mock, stato, sessioni, traffico
 ```
 
-Tutto passa da **una sola porta**. I prefissi `/_admin/` e `/__mokie/` sono riservati a Mokie e non vengono mai
+Per default tutto passa da **una sola porta**. I prefissi `/_admin/` e `/__mokie/` sono riservati a Mokie e non vengono mai
 inoltrati ai backend; ogni altro path (incluso `/api/...`) appartiene alle tue API.
+Se l'amministrazione va protetta, può essere spostata su una porta separata: vedi
+[Proteggere l'amministrazione](#proteggere-lamministrazione).
 
 ## Avvio rapido
 
@@ -43,12 +45,113 @@ Se hai un volume creato con un'immagine precedente (che girava come root), corre
 
 | Variabile | Default | Significato |
 |---|---|---|
-| `MOKIE_PORT` | `8080` | l'unica porta: a questa puntano i client, la UI è su `/_admin/` |
+| `MOKIE_PORT` | `8080` | la porta a cui puntano i client; ospita anche la UI su `/_admin/`, se non è impostata `MOKIE_ADMIN_PORT` |
 | `MOKIE_HOST` | `0.0.0.0` | interfaccia di ascolto |
 | `MOKIE_DB_PATH` | `data/mokie.db` | file SQLite |
 | `MOKIE_PUBLIC_URL` | — | base degli URL delle pagine di flusso (altrimenti viene ricavata dall'header `Host`) |
+| `MOKIE_ADMIN_PORT` | — | porta separata per UI e API di amministrazione ([dettagli](#proteggere-lamministrazione)); se non impostata tutto resta su `MOKIE_PORT` |
+| `MOKIE_ADMIN_HOST` | `127.0.0.1` | interfaccia di ascolto della porta admin (solo con `MOKIE_ADMIN_PORT`) |
 
 Per provare subito il flusso di pagamento: **Impostazioni → Importa** `examples/payment-flow.json`.
+
+## Proteggere l'amministrazione
+
+La UI e le API di amministrazione **non hanno autenticazione** e permettono di modificare mock, stato e script
+(che girano in `node:vm`, non in una sandbox di sicurezza). Finché Mokie gira in locale non è un problema; quando è
+installato su un server o su un cluster condiviso conviene metterlo dietro un proxy di autenticazione, per esempio
+un sidecar [`oauth-proxy`](https://github.com/openshift/oauth-proxy) su OpenShift.
+
+Con una sola porta però il proxy si può aggirare: chiunque raggiunga la porta dei mock (un altro pod del cluster,
+un `port-forward`, una route configurata male) raggiunge anche `/_admin/`. Per questo l'amministrazione può essere
+servita da una **porta separata**, in ascolto per default solo su loopback.
+
+```
+                 ┌─ /__mokie/p/*    pagine interattive dei flussi
+client ──► :8080 ┼─ /_admin/*       404 (riservato, mai inoltrato ai backend)
+                 └─ tutto il resto  motore mock ──► backend reale
+
+auth proxy ──► 127.0.0.1:9090 ─ /_admin/  UI + API + eventi live (SSE)
+```
+
+### Attivazione
+
+```bash
+MOKIE_ADMIN_PORT=9090 npm start
+#   Proxy / mock  → http://localhost:8080
+#   Admin UI      → http://127.0.0.1:9090/_admin/   (porta separata: /_admin/ sulla 8080 risponde 404)
+```
+
+| Variabile | Default | Significato |
+|---|---|---|
+| `MOKIE_ADMIN_PORT` | — | attiva la porta separata; deve essere diversa da `MOKIE_PORT` (altrimenti Mokie non si avvia) |
+| `MOKIE_ADMIN_HOST` | `127.0.0.1` | interfaccia della porta admin; con `127.0.0.1` è raggiungibile solo da processi nello stesso host o pod |
+
+Senza `MOKIE_ADMIN_PORT` il comportamento è quello di sempre: una sola porta, admin su `/_admin/`.
+
+### Comportamento
+
+| | porta dei mock (`MOKIE_PORT`) | porta admin (`MOKIE_ADMIN_PORT`) |
+|---|---|---|
+| `/_admin`, `/_admin/*` | **404** con qualsiasi metodo, mai inoltrato ai backend | UI, API REST, eventi SSE |
+| `/__mokie/p/*` (pagine di flusso) | servite | 404 |
+| `/__mokie/health` | 200 (da usare per le probe) | 404 |
+| `/` | motore mock / backend | redirect a `/_admin/` |
+| ogni altro path | motore mock / backend | 404, mai inoltrato |
+
+- Il prefisso `/_admin/` è lo stesso su entrambe le configurazioni: la UI non cambia e il proxy di autenticazione
+  inoltra i path così come sono.
+- Mock, stato e traffico sono condivisi: le richieste che arrivano sulla porta dei mock compaiono in tempo reale nella
+  pagina **Traffico** della porta admin.
+- Gli URL generati dall'amministrazione (sessioni di prova delle pagine di flusso, pulsante **Chiama**) usano l'host
+  della richiesta, sostituendo la porta admin con quella dei mock: aprendo la UI su `localhost:9090` i link puntano a
+  `localhost:8080`. Se è impostata `MOKIE_PUBLIC_URL` (o l'URL pubblico in **Impostazioni**), questa ha la precedenza.
+- `GET /_admin/api/health` restituisce anche `adminPort`.
+
+### Esempi
+
+**OpenShift con oauth-proxy come sidecar.** Mokie e il proxy stanno nello stesso pod: il Service espone solo la porta
+dei mock e quella del proxy, la porta admin resta su loopback.
+
+```yaml
+containers:
+  - name: mokie
+    env:
+      - { name: MOKIE_ADMIN_PORT, value: "9090" }          # MOKIE_ADMIN_HOST resta 127.0.0.1
+      - { name: MOKIE_PUBLIC_URL, value: "https://mokie.apps.example.com" }
+    ports: [{ name: http, containerPort: 8080 }]          # 9090 non va esposta
+  - name: oauth-proxy
+    args:
+      - --provider=openshift
+      - --upstream=http://127.0.0.1:9090
+      - --proxy-prefix=/_admin/oauth                       # la callback OAuth resta sotto /_admin/
+      - --http-address=:4180
+      # ... service account, cookie secret, regole di accesso
+    ports: [{ name: proxy, containerPort: 4180 }]
+```
+
+La route pubblica `/` punta alla porta 8080, la route `/_admin` alla porta 4180 del proxy.
+
+**Accesso temporaneo senza proxy.** Con `oc port-forward` (o `kubectl port-forward`) si raggiunge la porta admin
+del pod; l'autorizzazione è quella del cluster (`pods/portforward`):
+
+```bash
+oc port-forward deploy/mokie 9090:9090
+# → http://localhost:9090/_admin/
+```
+
+**Docker.** Dentro un container il loopback non è raggiungibile dall'host: la porta admin va messa in ascolto su
+`0.0.0.0` e pubblicata solo sul loopback dell'host.
+
+```yaml
+services:
+  mokie:
+    ports:
+      - "8080:8080"               # mock/proxy
+      - "127.0.0.1:9090:9090"     # admin, solo da questa macchina
+    environment:
+      - MOKIE_ADMIN_PORT=9090
+      - MOKIE_ADMIN_HOST=0.0.0.0
+```
 
 ## Concetti
 
@@ -158,7 +261,8 @@ API: `req params query headers cookies body vars`, `state.get/set/merge/incr/pus
 Se lo script non restituisce nulla viene usata la risposta definita nella tab "Risposta".
 
 > Gli script girano in `node:vm` con timeout: **non** è una sandbox di sicurezza. Mokie è uno strumento di sviluppo,
-> da non esporre su reti non fidate.
+> da non esporre su reti non fidate; se deve stare su un server condiviso, vedi
+> [Proteggere l'amministrazione](#proteggere-lamministrazione).
 
 ### Traffico
 Tutte le richieste che transitano (mock, proxy, flussi, errori) sono registrate e visibili in tempo reale.
@@ -202,6 +306,6 @@ examples/         bundle importabili
 ```
 
 ```bash
-npm test             # vitest: unit + integrazione (backend finto, flusso di pagamento end-to-end, persistenza)
+npm test             # vitest: unit + integrazione (backend finto, flusso di pagamento end-to-end, persistenza, porta admin separata)
 npm run typecheck
 ```

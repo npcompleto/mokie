@@ -4,12 +4,17 @@ import { ADMIN_PREFIX, loadConfig } from './config.ts';
 const config = loadConfig();
 const m = await createMokie(config);
 await m.app.listen({ port: config.port, host: config.host });
+if (config.adminPort !== undefined) await m.adminApp.listen({ port: config.adminPort, host: config.adminHost });
 
+const adminUrl =
+  config.adminPort === undefined
+    ? `http://localhost:${config.port}${ADMIN_PREFIX}/`
+    : `http://${config.adminHost}:${config.adminPort}${ADMIN_PREFIX}/   (porta separata: /_admin/ sulla ${config.port} risponde 404)`;
 console.log(`
   モキ Mokie
   ─────────────────────────────────────────
   Proxy / mock  → http://localhost:${config.port}
-  Admin UI      → http://localhost:${config.port}${ADMIN_PREFIX}/
+  Admin UI      → ${adminUrl}
   Database      → ${config.dbPath}
 `);
 
