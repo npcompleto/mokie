@@ -1,5 +1,5 @@
 import { ActionIcon, AppShell, Badge, Group, NavLink, Text, Title, Tooltip, useMantineColorScheme } from '@mantine/core';
-import { IconArrowsExchange, IconDatabase, IconMoon, IconRoute, IconServer, IconSettings, IconSun, IconWand } from '@tabler/icons-react';
+import { IconArrowsExchange, IconDatabase, IconMoon, IconRoute, IconServer, IconSettings, IconSun, IconTable, IconWand } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from './api/client.ts';
 import { MokieMark } from './components/Logo.tsx';
@@ -8,6 +8,7 @@ import { TrafficPage } from './pages/TrafficPage.tsx';
 import { MocksPage } from './pages/MocksPage.tsx';
 import { StatePage } from './pages/StatePage.tsx';
 import { FlowsPage } from './pages/FlowsPage.tsx';
+import { TestDataPage } from './pages/TestDataPage.tsx';
 import { BackendsPage } from './pages/BackendsPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 
@@ -15,6 +16,7 @@ const NAV = [
   { key: 'traffic', label: 'Traffico', icon: IconArrowsExchange },
   { key: 'mocks', label: 'Mock', icon: IconWand },
   { key: 'state', label: 'Stato', icon: IconDatabase },
+  { key: 'testdata', label: 'Test Data', icon: IconTable },
   { key: 'flows', label: 'Flussi', icon: IconRoute },
   { key: 'backends', label: 'Backend', icon: IconServer },
   { key: 'settings', label: 'Impostazioni', icon: IconSettings },
@@ -72,6 +74,7 @@ export function App() {
         {page === 'traffic' && <TrafficPage />}
         {page === 'mocks' && <MocksPage id={route[1]} />}
         {page === 'state' && <StatePage />}
+        {page === 'testdata' && <TestDataPage id={route[1]} />}
         {page === 'flows' && <FlowsPage id={route[1]} />}
         {page === 'backends' && <BackendsPage />}
         {page === 'settings' && <SettingsPage />}

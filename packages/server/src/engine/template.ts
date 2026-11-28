@@ -1,6 +1,7 @@
 import Handlebars from 'handlebars';
 import { randomInt, randomUUID } from 'node:crypto';
 import { getIn, splitPath } from '../state/store.ts';
+import { criteriaFromArgs, itemMatches, itemsOf } from './items.ts';
 
 /** Hooks a template can call back into (flow session creation, etc.). */
 export type TemplateRuntime = {
@@ -28,6 +29,27 @@ hb.registerHelper({
   randomInt: (min: unknown, max: unknown) => randomInt(Number(min) || 0, (Number(max) || 1000) + 1),
   /** get obj 'a.b.c' — dynamic path lookup */
   get: (obj: unknown, path: unknown) => getIn(obj, splitPath(String(path ?? ''))),
+  /** {{find list 'cf' x}} / {{find list '{"cf":"X"}'}} — first matching element (arrays or objects of records) */
+  find: (list: unknown, ...a: unknown[]) => {
+    const c = criteriaFromArgs(args(a));
+    return itemsOf(list).find((x) => itemMatches(x, c));
+  },
+  /** {{filter list 'cf' x}} — all matching elements, always an array */
+  filter: (list: unknown, ...a: unknown[]) => {
+    const c = criteriaFromArgs(args(a));
+    return itemsOf(list).filter((x) => itemMatches(x, c));
+  },
+  /** {{pluck list 'titleid'}} — one field of every element */
+  pluck: (list: unknown, path: unknown) => itemsOf(list).map((x) => getIn(x, splitPath(String(path ?? '')))),
+  /** {{array}} → [] · {{array 1 2}} → [1,2]  (e.g. {{json (default x (array))}}) */
+  array: (...a: unknown[]) => args(a),
+  /** {{object a=1 b=x}} */
+  object: function (this: unknown, options: Handlebars.HelperOptions) {
+    return { ...(options?.hash ?? {}) };
+  },
+  /** {{sum list 'amount'}} — sum of a field (or of the elements) */
+  sum: (list: unknown, path: unknown) =>
+    itemsOf(list).reduce<number>((t, x) => t + (Number(typeof path === 'string' ? getIn(x, splitPath(path)) : x) || 0), 0),
   concat: (...a: unknown[]) => args(a).map((x) => (x == null ? '' : String(x))).join(''),
   default: (v: unknown, d: unknown) => (v === undefined || v === null || v === '' ? d : v),
   eq: (a: unknown, b: unknown) => String(a) === String(b),

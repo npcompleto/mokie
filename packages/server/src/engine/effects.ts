@@ -1,6 +1,7 @@
 import type { Effect } from '@mokie/shared';
 import type { StateStore } from '../state/store.ts';
 import { render, renderValue, type TemplateContext } from './template.ts';
+import { parseCriteria } from './items.ts';
 
 /** Apply declarative state effects atomically. Path and value are templates. */
 export function applyEffects(effects: Effect[], state: StateStore, ctx: TemplateContext) {
@@ -25,6 +26,12 @@ export function applyEffects(effects: Effect[], state: StateStore, ctx: Template
           break;
         case 'remove':
           state.remove(path);
+          break;
+        case 'pull':
+          state.pull(path, parseCriteria(renderValue(e.value, ctx)));
+          break;
+        case 'update':
+          state.updateWhere(path, parseCriteria(renderValue(e.match ?? '', ctx)), renderValue(e.value, ctx));
           break;
       }
       // later effects see earlier ones

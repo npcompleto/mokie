@@ -121,10 +121,14 @@ const SOURCE_HELP: Record<Condition['source'], string> = {
   cookie: 'nome cookie',
   param: 'parametro del path (es. id per /orders/:id)',
   body: 'JSONPath, es. $.user.id (vuoto = body grezzo)',
-  state: 'percorso stato, es. orders.{{params.id}}.status',
+  state: 'percorso stato, es. orders.{{params.id}}.status (con hasItem: una lista)',
   script: '',
 };
 const NO_VALUE = new Set(['exists', 'notExists']);
+const VALUE_PLACEHOLDER: Record<string, string> = {
+  hasItem: 'criterio, es. {"titleid":"{{body.titleid}}"}',
+  notHasItem: 'criterio, es. {"titleid":"{{body.titleid}}"}',
+};
 
 export function ConditionsEditor({ value, onChange }: { value: Condition[]; onChange: (v: Condition[]) => void }) {
   const set = (i: number, patch: Partial<Condition>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -176,7 +180,7 @@ export function ConditionsEditor({ value, onChange }: { value: Condition[]; onCh
                 size="xs"
                 style={{ flex: 1 }}
                 className="mono"
-                placeholder={NO_VALUE.has(c.operator) ? '—' : 'valore (template ammessi)'}
+                placeholder={NO_VALUE.has(c.operator) ? '—' : (VALUE_PLACEHOLDER[c.operator] ?? 'valore (template ammessi)')}
                 disabled={NO_VALUE.has(c.operator)}
                 value={c.value}
                 onChange={(e) => set(i, { value: e.currentTarget.value })}
@@ -207,6 +211,14 @@ const EFFECT_HELP: Record<Effect['op'], string> = {
   incr: 'incrementa (default 1)',
   push: 'aggiunge in coda a una lista',
   remove: 'cancella la chiave',
+  pull: "toglie dalla lista gli elementi che corrispondono al criterio",
+  update: 'modifica gli elementi della lista che corrispondono al criterio',
+};
+
+const EFFECT_VALUE_PLACEHOLDER: Partial<Record<Effect['op'], string>> = {
+  incr: '1',
+  pull: 'criterio, es. {"titleid":"{{body.titleid}}"}',
+  update: 'modifiche, es. {"status":"PAID"}',
 };
 
 export function EffectsEditor({ value, onChange }: { value: Effect[]; onChange: (v: Effect[]) => void }) {
@@ -218,7 +230,7 @@ export function EffectsEditor({ value, onChange }: { value: Effect[]; onChange: 
           <Tooltip label={EFFECT_HELP[e.op]}>
             <Select
               size="xs"
-              w={100}
+              w={96}
               data={EFFECT_OPS as unknown as string[]}
               value={e.op}
               onChange={(v) => set(i, { op: (v ?? 'set') as Effect['op'] })}
@@ -229,15 +241,25 @@ export function EffectsEditor({ value, onChange }: { value: Effect[]; onChange: 
             size="xs"
             style={{ flex: 1 }}
             className="mono"
-            placeholder="percorso, es. orders.{{params.id}}"
+            placeholder={e.op === 'pull' || e.op === 'update' ? 'lista, es. pagamenti.{{headers.personid}}' : 'percorso, es. orders.{{params.id}}'}
             value={e.path}
             onChange={(ev) => set(i, { path: ev.currentTarget.value })}
           />
+          {e.op === 'update' && (
+            <TextInput
+              size="xs"
+              style={{ flex: 1.2 }}
+              className="mono"
+              placeholder='dove, es. {"titleid":"{{body.titleid}}"}'
+              value={e.match ?? ''}
+              onChange={(ev) => set(i, { match: ev.currentTarget.value })}
+            />
+          )}
           <TextInput
             size="xs"
             style={{ flex: 1.5 }}
             className="mono"
-            placeholder={e.op === 'remove' ? '—' : e.op === 'incr' ? '1' : 'valore, es. {"status":"NEW"} o {{json body}}'}
+            placeholder={e.op === 'remove' ? '—' : (EFFECT_VALUE_PLACEHOLDER[e.op] ?? 'valore, es. {"status":"NEW"} o {{json body}}')}
             disabled={e.op === 'remove'}
             value={e.value}
             onChange={(ev) => set(i, { value: ev.currentTarget.value })}

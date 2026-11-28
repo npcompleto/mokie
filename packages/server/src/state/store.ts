@@ -1,4 +1,5 @@
 import { type DB, json, now, parse, tx } from '../db/index.ts';
+import { itemMatches } from '../engine/items.ts';
 
 /** Split a dotted path: `orders.123.status` → ['orders','123','status']. Supports `a[0].b` too. */
 export function splitPath(path: string): string[] {
@@ -106,6 +107,39 @@ export class StateStore {
     if (parts.length === 1) delete this.data[parts[0]];
     else deleteIn(this.data, parts);
     this.persist([parts[0]]);
+  }
+
+  /** Remove the elements matching `criteria` from the array (or object of records) at `path`. Returns how many. */
+  pull(path: string, criteria: unknown): number {
+    const cur = this.get(path);
+    if (Array.isArray(cur)) {
+      const next = cur.filter((x) => !itemMatches(x, criteria));
+      if (next.length !== cur.length) this.set(path, next);
+      return cur.length - next.length;
+    }
+    if (cur && typeof cur === 'object') {
+      const entries = Object.entries(cur);
+      const next = entries.filter(([, x]) => !itemMatches(x, criteria));
+      if (next.length !== entries.length) this.set(path, Object.fromEntries(next));
+      return entries.length - next.length;
+    }
+    return 0;
+  }
+
+  /** Merge `patch` into the elements matching `criteria` (objects are merged, anything else is replaced). Returns how many. */
+  updateWhere(path: string, criteria: unknown, patch: unknown): number {
+    const cur = this.get(path);
+    if (!cur || typeof cur !== 'object') return 0;
+    let n = 0;
+    const apply = (x: unknown) => {
+      if (!itemMatches(x, criteria)) return x;
+      n++;
+      const isObj = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v);
+      return isObj(x) && isObj(patch) ? { ...(x as object), ...(patch as object) } : patch;
+    };
+    const next = Array.isArray(cur) ? cur.map(apply) : Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, apply(v)]));
+    if (n) this.set(path, next);
+    return n;
   }
 
   replaceAll(next: Record<string, any>) {

@@ -2,6 +2,7 @@ import type { Mock, TrafficEntry } from '@mokie/shared';
 import { randomUUID } from 'node:crypto';
 import type { Repos } from '../db/repos.ts';
 import type { StateStore } from '../state/store.ts';
+import { itemMatches, itemsOf } from './items.ts';
 import type { Bus } from '../traffic/bus.ts';
 import { FLOW_PREFIX, FlowService } from '../flows/service.ts';
 import { applyEffects } from './effects.ts';
@@ -184,6 +185,13 @@ export class Engine {
         incr: (p: string, by = 1) => state.incr(p, by),
         push: (p: string, v: unknown) => state.push(p, v),
         remove: (p: string) => state.remove(p),
+        /** remove the elements matching criteria, e.g. state.pull('payments.CF1', { titleid: '123' }) */
+        pull: (p: string, criteria: unknown) => state.pull(p, criteria),
+        /** merge patch into the matching elements, e.g. state.update('payments.CF1', { titleid: '123' }, { status: 'PAID' }) */
+        update: (p: string, criteria: unknown, patch: unknown) => state.updateWhere(p, criteria, patch),
+        /** first matching element / all matching elements */
+        find: (p: string, criteria: unknown) => itemsOf(state.get(p)).find((x) => itemMatches(x, criteria)),
+        filter: (p: string, criteria: unknown) => itemsOf(state.get(p)).filter((x) => itemMatches(x, criteria)),
         all: () => state.all(),
       },
       flow: {

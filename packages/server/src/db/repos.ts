@@ -3,6 +3,8 @@ import type {
   BackendInput,
   Collection,
   CollectionInput,
+  Dataset,
+  DatasetInput,
   FlowPage,
   FlowPageInput,
   FlowSession,
@@ -276,6 +278,53 @@ export class Repos {
   }
   clearSessions() {
     this.db.prepare('DELETE FROM flow_sessions').run();
+  }
+
+  // ---------- datasets (test data) ----------
+  private toDataset = (r: Row): Dataset => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    target: r.target,
+    format: r.format,
+    data: parse(r.data, null),
+    columns: parse(r.columns, []),
+    shape: r.shape,
+    keyColumn: r.key_column,
+    collectionId: r.collection_id ?? null,
+    loadOnStart: !!r.load_on_start,
+    updatedAt: r.updated_at,
+  });
+  listDatasets(): Dataset[] {
+    return (this.db.prepare('SELECT * FROM datasets ORDER BY name').all() as Row[]).map(this.toDataset);
+  }
+  getDataset(id: number): Dataset | undefined {
+    const r = this.db.prepare('SELECT * FROM datasets WHERE id = ?').get(id) as Row | undefined;
+    return r && this.toDataset(r);
+  }
+  getDatasetByName(name: string): Dataset | undefined {
+    const r = this.db.prepare('SELECT * FROM datasets WHERE name = ?').get(name) as Row | undefined;
+    return r && this.toDataset(r);
+  }
+  createDataset(d: DatasetInput): Dataset {
+    const r = this.db
+      .prepare(
+        `INSERT INTO datasets (name, description, target, format, data, columns, shape, key_column, collection_id, load_on_start, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(d.name, d.description, d.target, d.format, json(d.data ?? null), json(d.columns), d.shape, d.keyColumn, d.collectionId, +d.loadOnStart, now());
+    return this.getDataset(Number(r.lastInsertRowid))!;
+  }
+  updateDataset(id: number, d: DatasetInput): Dataset | undefined {
+    this.db
+      .prepare(
+        `UPDATE datasets SET name=?, description=?, target=?, format=?, data=?, columns=?, shape=?, key_column=?, collection_id=?, load_on_start=?, updated_at=? WHERE id=?`,
+      )
+      .run(d.name, d.description, d.target, d.format, json(d.data ?? null), json(d.columns), d.shape, d.keyColumn, d.collectionId, +d.loadOnStart, now(), id);
+    return this.getDataset(id);
+  }
+  deleteDataset(id: number) {
+    this.db.prepare('DELETE FROM datasets WHERE id = ?').run(id);
   }
 
   // ---------- traffic ----------

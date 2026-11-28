@@ -1,6 +1,7 @@
 import {
   BackendInputSchema,
   CollectionInputSchema,
+  DatasetInputSchema,
   ExportBundleSchema,
   FlowPageInputSchema,
   MockInputSchema,
@@ -41,7 +42,7 @@ const found = <T>(v: T | undefined, what = 'Risorsa'): T => {
 };
 
 export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
-  const { repos, state, engine, bus } = m;
+  const { repos, state, engine, bus, testData } = m;
   const changed = (what: string) => bus.emit('config', what);
 
   app.setErrorHandler((err, _req, reply) => {
@@ -95,7 +96,11 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     return r;
   });
   app.put('/api/collections/:id', async (req) => {
-    const r = found(repos.updateCollection(idParam(req.params), body(CollectionInputSchema, req.body)), 'Collection');
+    const id = idParam(req.params);
+    const wasEnabled = found(repos.getCollection(id), 'Collection').enabled;
+    const r = found(repos.updateCollection(id, body(CollectionInputSchema, req.body)), 'Collection');
+    // turning a scenario on loads its test data
+    if (!wasEnabled && r.enabled) testData.loadCollection(id);
     changed('collections');
     return r;
   });
@@ -237,6 +242,41 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     return { ok: true };
   });
 
+  // ---------- test data ----------
+  const validateDataset = (d: z.infer<typeof DatasetInputSchema>) => {
+    if (d.format === 'table') {
+      if (!Array.isArray(d.data)) throw new HttpError(400, 'Una tabella deve contenere un array di righe');
+      const names = d.columns.map((c) => c.name);
+      if (new Set(names).size !== names.length) throw new HttpError(400, 'Nomi di colonna duplicati');
+      if (d.shape !== 'array' && !names.includes(d.keyColumn)) throw new HttpError(400, 'Scegli la colonna chiave');
+    }
+    return d;
+  };
+  app.get('/api/datasets', async () => testData.list());
+  app.post('/api/datasets', async (req) => {
+    const r = repos.createDataset(validateDataset(body(DatasetInputSchema, req.body)));
+    changed('datasets');
+    return testData.status(r);
+  });
+  app.put('/api/datasets/:id', async (req) => {
+    const r = found(repos.updateDataset(idParam(req.params), validateDataset(body(DatasetInputSchema, req.body))), 'Dataset');
+    changed('datasets');
+    return testData.status(r);
+  });
+  app.delete('/api/datasets/:id', async (req) => {
+    repos.deleteDataset(idParam(req.params));
+    changed('datasets');
+    return { ok: true };
+  });
+  /** Write the dataset into the state (first load, or restore after mocks changed it). */
+  app.post('/api/datasets/:id/load', async (req) => {
+    const d = found(repos.getDataset(idParam(req.params)), 'Dataset');
+    testData.load(d);
+    return testData.status(d);
+  });
+  /** Restore every dataset in use (no collection, or an enabled one). */
+  app.post('/api/datasets/load-all', async () => ({ loaded: testData.loadMany(testData.active()) }));
+
   // ---------- flow pages & sessions ----------
   app.get('/api/flow-pages', async () => repos.listFlowPages());
   app.post('/api/flow-pages', async (req) => {
@@ -324,6 +364,10 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         collection: collectionId != null ? (keyOf.get(collectionId) ?? null) : null,
       })),
       flowPages: repos.listFlowPages().map(({ id, ...p }) => p),
+      datasets: repos.listDatasets().map(({ id, updatedAt, collectionId, ...d }) => ({
+        ...d,
+        collection: collectionId != null ? (keyOf.get(collectionId) ?? null) : null,
+      })),
       ...(withState ? { state: state.all() } : {}),
     };
     return bundle;
@@ -338,6 +382,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         for (const x of repos.listCollections()) repos.deleteCollection(x.id);
         for (const x of repos.listBackends()) repos.deleteBackend(x.id);
         for (const x of repos.listFlowPages()) repos.deleteFlowPage(x.id);
+        for (const x of repos.listDatasets()) repos.deleteDataset(x.id);
       }
       const colIds = new Map<string, number>();
       for (const c of b.collections) {
@@ -354,8 +399,20 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
       for (const { collection, ...mk } of b.mocks) {
         repos.createMock({ ...mk, collectionId: collection ? (colIds.get(collection) ?? null) : null });
       }
+      for (const { collection, ...d } of b.datasets) {
+        const input = { ...d, collectionId: collection ? (colIds.get(collection) ?? null) : null };
+        const existing = repos.getDatasetByName(d.name);
+        if (existing) repos.updateDataset(existing.id, input);
+        else repos.createDataset(input);
+      }
       if (b.state) state.replaceAll(b.state as Record<string, unknown>);
-      return { backends: b.backends.length, collections: b.collections.length, mocks: b.mocks.length, flowPages: b.flowPages.length };
+      return {
+        backends: b.backends.length,
+        collections: b.collections.length,
+        mocks: b.mocks.length,
+        flowPages: b.flowPages.length,
+        datasets: b.datasets.length,
+      };
     });
     changed('import');
     return result;

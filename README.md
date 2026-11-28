@@ -57,15 +57,49 @@ I mock sono valutati in ordine di priorità: vince il primo che corrisponde; se 
 
 Condizioni disponibili: `header`, `query`, `cookie`, `param`, `body` (JSONPath, es. `$.user.id`), `state` (percorso nello
 stato condiviso, es. `orders.{{params.id}}.status`) e `script` (espressione JS). Operatori: `equals`, `notEquals`,
-`contains`, `notContains`, `regex`, `exists`, `notExists`, `gt`, `lt`. Chiavi e valori accettano template.
+`contains`, `notContains`, `regex`, `exists`, `notExists`, `gt`, `lt`, `hasItem`, `notHasItem`. Chiavi e valori accettano template.
+`hasItem` è vero se il valore è una lista (o un oggetto di record) con un elemento che corrisponde al criterio,
+es. `state` · `pagamenti.{{headers.personid}}` · `hasItem` · `{"titleid":"{{body.titleid}}"}`.
 
 Le **collection** raggruppano i mock in scenari attivabili/disattivabili in blocco.
 
 ### Stato condiviso
 Un unico documento JSON, persistito su SQLite e condiviso da tutti i mock e dalle pagine di flusso. Si modifica con gli
-**effetti** dichiarativi del mock (`set`, `merge`, `incr`, `push`, `remove`), dagli script o a mano dalla UI.
+**effetti** dichiarativi del mock, dagli script o a mano dalla UI:
+
+| Effetto | Percorso | Valore |
+|---|---|---|
+| `set` / `merge` | chiave | valore JSON / oggetto da unire |
+| `incr` | chiave numerica | incremento (default 1) |
+| `push` | lista | elemento da aggiungere |
+| `remove` | chiave | — |
+| `pull` | lista | criterio: toglie gli elementi che corrispondono, es. `{"titleid":"{{body.titleid}}"}` |
+| `update` | lista | criterio (campo *dove*) + modifiche da unire agli elementi che corrispondono, es. `{"status":"PAID"}` |
+
+Un criterio oggetto corrisponde agli elementi che contengono tutti i suoi campi (`{"titleid":"1"}`); i valori sono
+confrontati come stringhe, quindi `"123"` corrisponde a `123`.
+
 Gli effetti vengono applicati *prima* di generare la risposta, che vede quindi lo stato aggiornato.
 Gli snapshot permettono di salvare e ripristinare lo stato (es. prima di una suite di test).
+
+### Test Data
+I *dataset* sono i dati di partenza dello stato: un JSON oppure una **tabella** (modificabile come un foglio, con import
+da CSV o JSON) legata a un percorso dello stato, es. `pagamenti`. Caricare un dataset scrive il suo contenuto in
+`state.pagamenti`; da lì i mock lo leggono e lo modificano come il resto dello stato, e **Ripristina** lo riporta al
+contenuto originale. Ogni dataset mostra se lo stato è *caricato*, *modificato* dalle richieste o *non caricato*.
+
+Una tabella finisce nello stato come lista di record, come oggetto indicizzato da una colonna chiave, oppure come liste
+raggruppate per chiave (es. i pagamenti di ogni codice fiscale). Le colonne hanno un tipo (`string`, `number`,
+`boolean`, `json`).
+
+Un dataset si carica: a mano (o tutti con **Ripristina tutti**), all'avvio del server se ha *Carica all'avvio*, e
+quando si attiva la **collection** a cui è associato. Esempio, con una tabella raggruppata per `cf`:
+
+```
+GET  /payments      → {{#with (get state.pagamenti headers.personid)}}{{json this}}{{else}}[]{{/with}}
+POST /payments/pay  → condizione state · pagamenti.{{headers.personid}} · hasItem · {"titleid":"{{body.titleid}}"}
+                      effetto   pull  · pagamenti.{{headers.personid}} · {"titleid":"{{body.titleid}}"}
+```
 
 ### Template di risposta (Handlebars, senza escaping HTML)
 
@@ -74,6 +108,7 @@ Gli snapshot permettono di salvare e ripristinare lo stato (es. prima di una sui
 | Richiesta | `{{params.id}}` `{{query.page}}` `{{headers.authorization}}` `{{cookies.sid}}` `{{body.user.name}}` |
 | Stato | `{{state.cart.total}}` · `{{json state.cart}}` · `{{get state (concat 'orders.' params.id)}}` |
 | Utility | `{{uuid}}` `{{id 'order'}}` (uuid stabile per tutta la richiesta: effetti + risposta) `{{now 'iso'\|'epoch'\|'date'}}` `{{randomInt 1 100}}` `{{default x 0}}` |
+| Liste | `{{json (find list 'cf' x)}}` `{{json (filter list 'cf' x)}}` `{{json (filter list '{"a":1}')}}` `{{json (pluck list 'id')}}` `{{sum list 'amount'}}` `{{json (array)}}` |
 | Logica | `{{#if (eq a b)}}…{{else}}…{{/if}}` `{{#each state.items}}…{{/each}}` `and` `or` `not` `gt` `lt` `add` `sub` `mul` `length` |
 | Flussi | `{{flowUrl 'payment' redirectUrl=body.redirect_url orderId=body.orderId}}` |
 
@@ -92,6 +127,7 @@ return res;
 ```
 
 API: `req params query headers cookies body vars`, `state.get/set/merge/incr/push/remove/all`,
+`state.find/filter(path, criterio)`, `state.pull(path, criterio)`, `state.update(path, criterio, modifiche)`,
 `respond(status, body, headers?)`, `forward({method?, path?, headers?, body?})`, `pass()` (rinuncia al mock e va al backend),
 `flow.url(slug, ctx)`, `template(str)`, `uuid()`, `sleep(ms)`, `console.log`.
 Se lo script non restituisce nulla viene usata la risposta definita nella tab "Risposta".
@@ -128,7 +164,7 @@ dopo un TTL configurabile.
 Per i test automatici si può saltare la pagina: `GET /__mokie/p/<token>?choose=<ctaId>`.
 
 ### Import / Export
-Backend, collection, mock e pagine (ed eventualmente lo stato) si esportano in un JSON versionabile in git e si
+Backend, collection, mock, pagine e dataset (ed eventualmente lo stato) si esportano in un JSON versionabile in git e si
 reimportano da **Impostazioni** o via `POST /_admin/api/import`.
 
 ## Sviluppo
