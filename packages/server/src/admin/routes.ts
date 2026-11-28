@@ -6,7 +6,7 @@ import {
   MockInputSchema,
   type ExportBundle,
 } from '@mokie/shared';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z, type ZodType } from 'zod';
 import { tx } from '../db/index.ts';
 import type { Mokie } from '../app.ts';
@@ -43,6 +43,17 @@ const found = <T>(v: T | undefined, what = 'Risorsa'): T => {
 export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   const { repos, state, engine, bus } = m;
   const changed = (what: string) => bus.emit('config', what);
+  /**
+   * Host clients use to reach the mock port, derived from the admin request: the same host, but when the admin is
+   * on its own port (e.g. localhost:9090 via port-forward) that port is swapped for the mock port.
+   */
+  const mockHost = (req: FastifyRequest) => {
+    const host = req.headers.host;
+    if (!host) return `localhost:${m.config.port}`;
+    const hp = /^(.*):(\d+)$/.exec(host);
+    if (m.config.adminPort !== undefined && hp && Number(hp[2]) === m.config.adminPort) return `${hp[1]}:${m.config.port}`;
+    return host;
+  };
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message, details: err.details });
@@ -52,7 +63,9 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   });
 
   // ---------- health / settings ----------
-  app.get('/api/health', async () => ({ ok: true, port: m.config.port }));
+  app.get('/api/health', async () =>
+    m.config.adminPort === undefined ? { ok: true, port: m.config.port } : { ok: true, port: m.config.port, adminPort: m.config.adminPort },
+  );
   app.get('/api/settings', async () => repos.getSettings());
   app.put('/api/settings', async (req) => {
     const s = body(
@@ -184,7 +197,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(r.headers)) headers[k.toLowerCase()] = v;
     // same host the admin is reached on: generated flow URLs are then directly openable
-    headers.host ??= req.headers.host ?? `localhost:${m.config.port}`;
+    headers.host ??= mockHost(req);
     const started = performance.now();
     const out = await engine.handle({ method: r.method.toUpperCase(), url: r.url, headers, rawBody: Buffer.from(r.body), remoteAddress: req.ip });
     const resHeaders: Record<string, string> = {};
@@ -258,7 +271,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   app.post('/api/flow-pages/:id/sessions', async (req) => {
     const page = found(repos.getFlowPage(idParam(req.params)), 'Pagina');
     const { context } = body(z.object({ context: z.record(z.unknown()).default({}) }), req.body ?? {});
-    const base = repos.getSettings().publicUrl || `${req.protocol}://${req.headers.host ?? `localhost:${m.config.port}`}`;
+    const base = repos.getSettings().publicUrl || `${req.protocol}://${mockHost(req)}`;
     return engine.flows.createSession(page.slug, context, base.replace(/\/+$/, ''));
   });
   app.get('/api/flow-sessions', async () => repos.listSessions());

@@ -45,6 +45,24 @@ Se hai un volume creato con un'immagine precedente (che girava come root), corre
 | `MOKIE_HOST` | `0.0.0.0` | interfaccia di ascolto |
 | `MOKIE_DB_PATH` | `data/mokie.db` | file SQLite |
 | `MOKIE_PUBLIC_URL` | — | base degli URL delle pagine di flusso (altrimenti viene ricavata dall'header `Host`) |
+| `MOKIE_ADMIN_PORT` | — | porta separata per UI e API di amministrazione (vedi sotto); se non impostata tutto resta su `MOKIE_PORT` |
+| `MOKIE_ADMIN_HOST` | `127.0.0.1` | interfaccia di ascolto della porta admin (solo con `MOKIE_ADMIN_PORT`) |
+
+### Porta di amministrazione separata
+
+L'amministrazione non ha autenticazione e permette di eseguire script. Per proteggerla con un proxy di autenticazione
+(ad esempio un sidecar `oauth-proxy` su OpenShift) imposta `MOKIE_ADMIN_PORT`:
+
+```bash
+MOKIE_ADMIN_PORT=9090 npm start
+# mock/proxy  → http://localhost:8080            (/_admin/ qui risponde 404, non viene mai inoltrato)
+# admin       → http://127.0.0.1:9090/_admin/    (solo loopback: raggiungibile dal proxy nello stesso pod)
+```
+
+Il prefisso `/_admin/` resta invariato, quindi il proxy può inoltrare i path così come sono
+(`--upstream=http://127.0.0.1:9090`). Gli URL generati dall'admin (pagine di flusso, pulsante **Chiama**) usano lo stesso
+host della richiesta, ma con la porta dei mock al posto della porta admin; `MOKIE_PUBLIC_URL`, se impostata, ha sempre
+la precedenza.
 
 Per provare subito il flusso di pagamento: **Impostazioni → Importa** `examples/payment-flow.json`.
 

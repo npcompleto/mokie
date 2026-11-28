@@ -7,6 +7,13 @@ export type MokieConfig = {
   /** the single port: mocks/proxy on every path, admin under /_admin/ */
   port: number;
   host: string;
+  /**
+   * optional separate port for the admin UI + API (still under /_admin/). When set, /_admin/ answers 404 on the main
+   * port, so the admin can be bound to loopback and reached only through an auth proxy (e.g. an oauth-proxy sidecar).
+   */
+  adminPort?: number;
+  /** interface of the admin port (only with adminPort); defaults to loopback */
+  adminHost?: string;
   dbPath: string;
   /** directory with the built admin UI (served under /_admin/ when present) */
   uiDir: string;
@@ -14,10 +21,23 @@ export type MokieConfig = {
   publicUrl: string;
 };
 
+function parsePort(name: string, value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 65535) throw new Error(`${name} non valida: "${value}"`);
+  return n;
+}
+
 export function loadConfig(env = process.env): MokieConfig {
+  const port = parsePort('MOKIE_PORT', env.MOKIE_PORT ?? env.MOKIE_PROXY_PORT ?? '8080');
+  const adminPort = env.MOKIE_ADMIN_PORT ? parsePort('MOKIE_ADMIN_PORT', env.MOKIE_ADMIN_PORT) : undefined;
+  if (adminPort !== undefined && adminPort !== 0 && adminPort === port) {
+    throw new Error(`MOKIE_ADMIN_PORT (${adminPort}) deve essere diversa da MOKIE_PORT; per usare una sola porta non impostarla`);
+  }
   return {
-    port: Number(env.MOKIE_PORT ?? env.MOKIE_PROXY_PORT ?? 8080),
+    port,
     host: env.MOKIE_HOST ?? '0.0.0.0',
+    adminPort,
+    adminHost: adminPort === undefined ? undefined : (env.MOKIE_ADMIN_HOST ?? '127.0.0.1'),
     dbPath: env.MOKIE_DB_PATH ? resolve(env.MOKIE_DB_PATH) : new URL('../../../data/mokie.db', import.meta.url).pathname,
     uiDir: resolve(env.MOKIE_UI_DIR ?? new URL('../../ui/dist', import.meta.url).pathname),
     publicUrl: env.MOKIE_PUBLIC_URL ?? '',
