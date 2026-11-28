@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock e condizioni · Mokie</title>
+<meta name="description" content="Metodo, path e condizioni decidono quando un mock risponde al posto del backend.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html" class="active">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Mock e condizioni</h1><p class="lead">Un mock dice quando rispondere al posto del backend: metodo, path e condizioni sulla richiesta o sullo stato. Se nessun mock corrisponde, la richiesta va al backend.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#struttura">Com'è fatto un mock</a></li><li><a href="#path">Metodo e path</a></li><li><a href="#condizioni">Condizioni</a></li><li><a href="#priorita">Priorità: chi vince</a></li><li><a href="#collection">Collection: scenari attivabili in blocco</a></li><li><a href="#prova">Provare un mock: Valuta e Chiama</a></li></ul></nav>
+<figure><img src="img/mock-condizioni.png" alt="L&#x27;editor dei mock: a sinistra i mock raggruppati per collection, a destra metodo, path e condizioni." loading="lazy"><figcaption>L'editor dei mock: a sinistra i mock raggruppati per collection, a destra metodo, path e condizioni.</figcaption></figure>
+
+<h2 id="struttura">Com'è fatto un mock<a class="anchor" href="#struttura">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Parte</th><th>Dove</th><th>Cosa fa</th></tr></thead><tbody><tr><td>Nome, collection, priorità, attivo</td><td>in alto</td><td>Identificano il mock e decidono l'ordine di valutazione.</td></tr><tr><td>Metodo e path</td><td>in alto</td><td>A quali richieste si applica.</td></tr><tr><td>Condizioni</td><td>tab <em>Condizioni</em></td><td>Quando si attiva.</td></tr><tr><td>Risposta</td><td>tab <em>Risposta</em></td><td>Cosa risponde: status, header, body (template). Oppure come <a href="arricchimento.html">arricchisce</a> la risposta del backend.</td></tr><tr><td>Effetti</td><td>tab <em>Effetti sullo stato</em></td><td>Come modifica lo <a href="stato.html">stato condiviso</a>.</td></tr><tr><td>Script</td><td>tab <em>Script</em></td><td>Logica JavaScript opzionale per i casi complessi. Vedi <a href="script.html">Script</a>.</td></tr><tr><td>Prova</td><td>tab <em>Prova</em></td><td>Valuta o chiama davvero il mock.</td></tr></tbody></table></div>
+
+<h2 id="path">Metodo e path<a class="anchor" href="#path">#</a></h2>
+<p>Il metodo può essere uno specifico (<code>GET</code>, <code>POST</code>, …) oppure <code>ANY</code>. Il path supporta tre forme:</p>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Esempio di richiesta</th><th>Parametri</th></tr></thead><tbody><tr><td><code>/orders/:id</code></td><td><code>/orders/42</code></td><td><code>params.id = "42"</code></td></tr><tr><td><code>/orders/:id/items/:itemId</code></td><td><code>/orders/42/items/7</code></td><td><code>params.id</code>, <code>params.itemId</code></td></tr><tr><td><code>/users/:id?</code></td><td><code>/users</code> e <code>/users/5</code></td><td>parametro opzionale</td></tr><tr><td><code>/files/*</code></td><td><code>/files/a/b/c.pdf</code></td><td><code>params.wild = "a/b/c.pdf"</code></td></tr><tr><td><code>^/v[0-9]+/(?&lt;res&gt;\w+)$</code></td><td><code>/v2/orders</code></td><td>regex (inizia con <code>^</code>); i gruppi con nome diventano parametri</td></tr></tbody></table></div>
+<p>La query string non fa parte del path: si controlla con le condizioni. Lo slash finale è indifferente
+(<code>/orders/42/</code> corrisponde a <code>/orders/:id</code>).</p>
+
+<h2 id="condizioni">Condizioni<a class="anchor" href="#condizioni">#</a></h2>
+<p>Senza condizioni il mock risponde a ogni richiesta con quel metodo e path. Con le condizioni puoi far rispondere il mock
+solo in certi casi e lasciare gli altri al backend. Si possono richiedere <strong>tutte</strong> (AND) oppure
+<strong>almeno una</strong> (OR).</p>
+<div class="table-wrap"><table><thead><tr><th>Sorgente</th><th>Chiave</th><th>Esempio</th></tr></thead><tbody><tr><td class="wrap"><code>header</code></td><td class="wrap">nome dell'header (maiuscole indifferenti)</td><td class="wrap"><code>x-scenario</code> equals <code>vip</code></td></tr><tr><td class="wrap"><code>query</code></td><td class="wrap">parametro di query</td><td class="wrap"><code>lang</code> equals <code>it</code></td></tr><tr><td class="wrap"><code>cookie</code></td><td class="wrap">nome del cookie</td><td class="wrap"><code>session</code> exists</td></tr><tr><td class="wrap"><code>param</code></td><td class="wrap">parametro del path</td><td class="wrap"><code>id</code> regex <code>^9</code></td></tr><tr><td class="wrap"><code>body</code></td><td class="wrap">JSONPath; vuoto = body grezzo</td><td class="wrap"><code>$.amount</code> gt <code>100</code>, <code>$.items[0].sku</code> equals <code>A1</code></td></tr><tr><td class="wrap"><code>state</code></td><td class="wrap">percorso nello <a href="stato.html">stato</a>, con template</td><td class="wrap"><code>orders.{{params.id}}.status</code> equals <code>PAID</code></td></tr><tr><td class="wrap"><code>script</code></td><td class="wrap">— (espressione JS nel valore)</td><td class="wrap"><code>body.amount &gt; 100 &amp;&amp; headers['x-env'] === 'test'</code></td></tr></tbody></table></div>
+
+<h3 id="operatori">Operatori<a class="anchor" href="#operatori">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Operatore</th><th>Vero quando</th></tr></thead><tbody><tr><td><code>equals</code> / <code>notEquals</code></td><td>il valore è (non è) uguale. Il confronto è tra stringhe: <code>42</code> e <code>"42"</code> sono uguali.</td></tr><tr><td><code>contains</code> / <code>notContains</code></td><td>il testo contiene il valore; se il valore è una lista, la lista contiene l'elemento.</td></tr><tr><td><code>regex</code></td><td>il valore corrisponde all'espressione regolare.</td></tr><tr><td><code>exists</code> / <code>notExists</code></td><td>il valore c'è (non è assente o <code>null</code>).</td></tr><tr><td><code>gt</code> / <code>lt</code></td><td>confronto numerico: maggiore / minore.</td></tr><tr><td><code>hasItem</code> / <code>notHasItem</code></td><td>il valore è una lista (o un oggetto di record) con un elemento che corrisponde al criterio JSON, es. <code>{"titleid":"{{body.titleid}}"}</code>.</td></tr></tbody></table></div>
+<p>Chiavi e valori accettano <a href="risposte.html">template</a>: puoi confrontare un dato della richiesta con un altro
+(<code>state</code> · <code>users.{{headers.x-user}}.role</code> · equals · <code>admin</code>).</p>
+
+<h2 id="priorita">Priorità: chi vince<a class="anchor" href="#priorita">#</a></h2>
+<p>I mock attivi vengono valutati dalla <strong>priorità più alta</strong> alla più bassa; a parità, in ordine di creazione.
+Risponde il primo che corrisponde. Uno schema tipico:</p>
+<pre><code>priorità 10  POST /payments  condizione: body $.amount gt 1000   → 402 "limite superato"
+priorità  0  POST /payments  nessuna condizione                   → 201 pagamento creato
+priorità -1  POST /payments  …                                    → (raggiunto solo se i precedenti non corrispondono)</code></pre>
+<p>Se nessun mock corrisponde, la richiesta va al <a href="proxy.html">backend</a>.</p>
+
+<h2 id="collection">Collection: scenari attivabili in blocco<a class="anchor" href="#collection">#</a></h2>
+<p>Una collection raggruppa mock (e <a href="test-data.html">dataset</a>) che rappresentano uno scenario, ad esempio
+<em>"Cliente bloccato"</em> o <em>"Pagamenti in errore"</em>. Con l'interruttore della collection attivi o disattivi tutti
+i suoi mock insieme; un mock in una collection disattivata non risponde anche se è attivo. Attivando una collection vengono
+anche caricati i suoi dataset.</p>
+
+<h2 id="prova">Provare un mock: Valuta e Chiama<a class="anchor" href="#prova">#</a></h2>
+<p>La tab <strong>Prova</strong> permette di comporre una richiesta (metodo, URL, header, body) e:</p>
+<ul>
+  <li><strong>Valuta</strong>: mostra quale mock risponderebbe e l'esito di ogni condizione di ogni mock, <strong>senza effetti</strong> (lo stato non cambia, nessuna chiamata al backend).</li>
+  <li><strong>Chiama</strong>: invia davvero la richiesta come un client. Gli effetti vengono applicati, la richiesta compare nel Traffico e, se nessun mock corrisponde, arriva al backend. Vedi status, sorgente, header e body della risposta.</li>
+</ul>
+<figure><img src="img/mock-prova.png" alt="&quot;Chiama&quot; su un mock in modalità arricchisci: la risposta del backend con i campi aggiunti dal mock." loading="lazy"><figcaption>"Chiama" su un mock in modalità arricchisci: la risposta del backend con i campi aggiunti dal mock.</figcaption></figure>
+
+<nav class="pager"><a class="prev" href="traffico.html"><small>← Precedente</small>Traffico</a><a class="next" href="risposte.html"><small>Successiva →</small>Risposte e template</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

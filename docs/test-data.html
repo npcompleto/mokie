@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Data · Mokie</title>
+<meta name="description" content="Dataset in JSON o tabella che inizializzano lo stato e si ripristinano con un clic.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html" class="active">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Test Data</h1><p class="lead">I dataset sono i dati di partenza dello stato: un JSON o una tabella collegati a un percorso. Si caricano nello stato, i mock li modificano, e con un clic tornano come all'inizio.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#concetto">Come funziona</a></li><li><a href="#formati">JSON o tabella</a></li><li><a href="#caricamento">Quando viene caricato</a></li><li><a href="#esempio">Esempio completo: pagare un titolo</a></li></ul></nav>
+<figure><img src="img/testdata.png" alt="Un dataset in forma di tabella, salvato nello stato come liste raggruppate per codice fiscale." loading="lazy"><figcaption>Un dataset in forma di tabella, salvato nello stato come liste raggruppate per codice fiscale.</figcaption></figure>
+
+<h2 id="concetto">Come funziona<a class="anchor" href="#concetto">#</a></h2>
+<ul>
+  <li>Ogni dataset è collegato a un <strong>percorso dello stato</strong>, ad esempio <code>pagamenti</code>.</li>
+  <li><strong>Carica nello stato</strong> scrive il contenuto del dataset in <code>state.pagamenti</code> (il resto dello stato non viene toccato).</li>
+  <li>Da quel momento i mock lo leggono e lo modificano come qualsiasi altro stato.</li>
+  <li><strong>Ripristina</strong> riporta <code>state.pagamenti</code> al contenuto del dataset; <strong>Ripristina tutti</strong> lo fa per tutti i dataset in uso.</li>
+</ul>
+<p>Il dataset è la versione "pulita" da salvare ed esportare; lo stato è la versione "in uso", che i mock consumano.</p>
+<div class="table-wrap"><table><thead><tr><th>Indicatore</th><th>Significato</th></tr></thead><tbody><tr><td><strong>caricato</strong></td><td>lo stato coincide con il dataset</td></tr><tr><td><strong>modificato</strong></td><td>le richieste hanno cambiato quei dati: <em>Ripristina</em> li riporta al dataset</td></tr><tr><td><strong>non caricato</strong></td><td>nello stato non c'è ancora nulla a quel percorso</td></tr></tbody></table></div>
+<p>Il pannello a destra mostra il valore del dataset, lo <strong>stato attuale</strong> a quel percorso (con un avviso se è
+diverso) ed <strong>esempi</strong> di template, condizioni ed effetti pronti per quel percorso.</p>
+
+<h2 id="formati">JSON o tabella<a class="anchor" href="#formati">#</a></h2>
+<h3>JSON</h3>
+<p>Qualsiasi valore JSON, scritto così com'è nello stato. Adatto a strutture annidate.</p>
+<h3>Tabella</h3>
+<p>Righe e colonne modificabili come un foglio di calcolo. Ogni colonna ha un tipo:</p>
+<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Conversione</th></tr></thead><tbody><tr><td><code>string</code></td><td>testo così com'è</td></tr><tr><td><code>number</code></td><td>numero (accetta anche la virgola decimale); vuoto → <code>null</code></td></tr><tr><td><code>boolean</code></td><td><code>true</code>, <code>1</code>, <code>si</code>, <code>yes</code>, <code>x</code> → vero; il resto falso</td></tr><tr><td><code>json</code></td><td>oggetti o liste scritti come JSON nella cella</td></tr></tbody></table></div>
+<p>La tabella finisce nello stato in una di tre forme:</p>
+<div class="table-wrap"><table><thead><tr><th>Forma</th><th>Risultato nello stato</th></tr></thead><tbody><tr><td class="wrap">Lista di record</td><td class="wrap"><code>[{"cf":"A","titleid":"1"}, {"cf":"A","titleid":"2"}, {"cf":"B","titleid":"3"}]</code></td></tr><tr><td class="wrap">Oggetto per chiave</td><td class="wrap"><code>{"A": {"cf":"A",…}, "B": {…}}</code> (un record per chiave)</td></tr><tr><td class="wrap">Liste raggruppate per chiave</td><td class="wrap"><code>{"A": [{…}, {…}], "B": [{…}]}</code></td></tr></tbody></table></div>
+<p><strong>Importa CSV / JSON</strong> accetta un CSV incollato (prima riga = nomi delle colonne, separatore <code>,</code>
+<code>;</code> o tab, valori tra virgolette) oppure una lista JSON di oggetti. Si può sostituire la tabella o aggiungere righe.
+Passando da tabella a JSON il contenuto viene convertito.</p>
+
+<h2 id="caricamento">Quando viene caricato<a class="anchor" href="#caricamento">#</a></h2>
+<ul>
+  <li><strong>A mano</strong>, con <em>Carica nello stato</em> / <em>Ripristina</em> o <em>Ripristina tutti</em>.</li>
+  <li><strong>All'avvio del server</strong>, se il dataset ha <em>Carica all'avvio</em>: ogni riavvio riparte da dati puliti.</li>
+  <li><strong>Attivando la sua collection</strong>: un dataset associato a una collection fa parte dello scenario e viene caricato quando lo scenario si accende. I dataset di collection disattivate non sono "in uso" e <em>Ripristina tutti</em> li ignora.</li>
+</ul>
+
+<h2 id="esempio">Esempio completo: pagare un titolo<a class="anchor" href="#esempio">#</a></h2>
+<p>Un dataset <em>Pagamenti aperti</em> con le colonne <code>cf</code>, <code>titleid</code>, <code>amount</code>, salvato in
+<code>pagamenti</code> come liste raggruppate per <code>cf</code>:</p>
+<div class="codetitle">state.pagamenti</div><pre><code>{
+  "RSSMRA80A01H501U": [
+    { "cf": "RSSMRA80A01H501U", "titleid": "12313212", "amount": 123.3 },
+    { "cf": "RSSMRA80A01H501U", "titleid": "222332", "amount": 1223.3 }
+  ]
+}</code></pre>
+<p><strong>Elenco dei pagamenti</strong> di chi chiama, o <code>[]</code>:</p>
+<pre><code>GET /payments
+risposta:  {{#with (get state.pagamenti headers.personid)}}{{json this}}{{else}}[]{{/with}}</code></pre>
+<p><strong>Pagamento di un titolo</strong>: risponde solo se il titolo esiste, e lo toglie dalla lista.</p>
+<pre><code>POST /payments/pay
+condizione: state · pagamenti.{{headers.personid}} · hasItem · {"titleid":"{{body.titleid}}"}
+effetto:    pull  · pagamenti.{{headers.personid}} · {"titleid":"{{body.titleid}}"}
+risposta:   {"paid": "{{body.titleid}}"}</code></pre>
+<p>Un secondo mock sullo stesso path con priorità più bassa risponde <code>404 {"error":"TITLE_NOT_FOUND"}</code> quando il
+titolo non c'è (già pagato o inesistente). Dopo un pagamento il dataset risulta <em>modificato</em>; <em>Ripristina</em>
+rimette tutti i titoli.</p>
+<div class="callout tip"><p>Per segnare un titolo come pagato invece di toglierlo, usa l'effetto <code>update</code>: dove <code>{"titleid":"{{body.titleid}}"}</code>, modifiche <code>{"status":"PAID"}</code>.</p></div>
+
+<nav class="pager"><a class="prev" href="stato.html"><small>← Precedente</small>Stato condiviso ed effetti</a><a class="next" href="flussi.html"><small>Successiva →</small>Flussi interattivi</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

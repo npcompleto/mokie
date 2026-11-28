@@ -52,6 +52,8 @@ const EMPTY: MockInput = {
   pathPattern: '/',
   conditionMode: 'all',
   conditions: [],
+  mode: 'replace',
+  enrich: { bodyMode: 'merge', keepStatus: true, skipOnError: true },
   response: { status: 200, headers: { 'content-type': 'application/json' }, body: '{\n  "ok": true\n}', delayMs: 0 },
   effects: [],
   script: '',
@@ -191,6 +193,7 @@ export function MocksPage({ id }: { id?: string }) {
                           {m.pathPattern}
                           {m.conditions.length > 0 && ` · ${m.conditions.length} cond.`}
                           {m.script.trim() && ' · script'}
+                          {m.mode === 'enrich' && ' · arricchisce'}
                         </Text>
                       </Stack>
                       {m.priority !== 0 && (
@@ -288,6 +291,13 @@ function MockEditor({
     setDirty(true);
   };
   const setRes = (patch: Partial<MockInput['response']>) => set({ response: { ...form.response, ...patch } });
+  const setEnrich = (patch: Partial<MockInput['enrich']>) => set({ enrich: { ...form.enrich, ...patch } });
+  const enrich = form.mode === 'enrich';
+  const setMode = (mode: MockInput['mode']) => {
+    // the default replace-mode response would overwrite the backend's content type and body: start empty
+    const untouched = form.response.body === EMPTY.response.body && JSON.stringify(form.response.headers) === JSON.stringify(EMPTY.response.headers);
+    set({ mode, ...(mode === 'enrich' && untouched ? { response: { ...form.response, headers: {}, body: '' } } : {}) });
+  };
 
   const save = async () => {
     const r = await attempt(() => (isNew ? api.createMock(form) : api.updateMock(Number(id), form)), 'Mock salvato');
@@ -391,8 +401,63 @@ function MockEditor({
 
           <Tabs.Panel value="response" pt="md">
             <Stack>
+              <SegmentedControl
+                value={form.mode}
+                onChange={(v) => setMode(v as MockInput['mode'])}
+                data={[
+                  { value: 'replace', label: 'Sostituisci la risposta' },
+                  { value: 'enrich', label: 'Arricchisci la risposta del backend' },
+                ]}
+                w="fit-content"
+              />
+              {enrich && (
+                <Alert color="blue" variant="light" p="xs">
+                  <Text size="sm">
+                    La richiesta va comunque al backend; il mock modifica la sua risposta. Nei template, negli effetti e negli
+                    script è disponibile <Code>backend</Code>: <Code>{'{{backend.status}}'}</Code>,{' '}
+                    <Code>{'{{backend.headers.x}}'}</Code>, <Code>{'{{backend.body.campo}}'}</Code>.
+                  </Text>
+                </Alert>
+              )}
+              {enrich && (
+                <Group gap="lg" align="flex-end">
+                  <Select
+                    label="Body"
+                    w={300}
+                    allowDeselect={false}
+                    value={form.enrich.bodyMode}
+                    onChange={(v) => setEnrich({ bodyMode: v as MockInput['enrich']['bodyMode'] })}
+                    data={[
+                      { value: 'merge', label: 'Unisci al JSON del backend' },
+                      { value: 'template', label: 'Sostituisci (template con backend.*)' },
+                    ]}
+                  />
+                  <Switch
+                    mb={8}
+                    label="Mantieni lo status del backend"
+                    checked={form.enrich.keepStatus}
+                    onChange={(e) => setEnrich({ keepStatus: e.currentTarget.checked })}
+                  />
+                  <Tooltip label="Se il backend risponde 4xx/5xx la sua risposta passa invariata e gli effetti non vengono applicati">
+                    <Switch
+                      mb={8}
+                      label="Non arricchire gli errori"
+                      checked={form.enrich.skipOnError}
+                      onChange={(e) => setEnrich({ skipOnError: e.currentTarget.checked })}
+                    />
+                  </Tooltip>
+                </Group>
+              )}
               <Group align="flex-end">
-                <NumberInput label="Status" w={100} min={100} max={599} value={form.response.status} onChange={(v) => setRes({ status: Number(v) || 200 })} />
+                <NumberInput
+                  label="Status"
+                  w={100}
+                  min={100}
+                  max={599}
+                  disabled={enrich && form.enrich.keepStatus}
+                  value={form.response.status}
+                  onChange={(v) => setRes({ status: Number(v) || 200 })}
+                />
                 <NumberInput
                   label="Ritardo (ms)"
                   w={130}
@@ -404,15 +469,25 @@ function MockEditor({
               </Group>
               <div>
                 <Text size="sm" fw={500} mb={4}>
-                  Header
+                  Header {enrich && <Text span size="xs" c="dimmed">(aggiunti o sovrascritti su quelli del backend; valore vuoto = rimuovi)</Text>}
                 </Text>
                 <KeyValueEditor value={form.response.headers} onChange={(headers) => setRes({ headers })} />
               </div>
               <div>
                 <Text size="sm" fw={500} mb={4}>
-                  Body (template Handlebars)
+                  {!enrich
+                    ? 'Body (template Handlebars)'
+                    : form.enrich.bodyMode === 'merge'
+                      ? 'Campi da unire al body del backend (JSON, template ammessi; "$remove" cancella un campo)'
+                      : 'Nuovo body (template Handlebars, es. {{json backend.body}})'}
                 </Text>
-                <CodeEditor value={form.response.body} onChange={(body) => setRes({ body })} height="320px" lang="text" />
+                <CodeEditor
+                  value={form.response.body}
+                  onChange={(body) => setRes({ body })}
+                  height="320px"
+                  lang="text"
+                  placeholder={enrich && form.enrich.bodyMode === 'merge' ? ENRICH_PLACEHOLDER : undefined}
+                />
                 <TemplateHelp />
               </div>
             </Stack>
@@ -506,7 +581,14 @@ const n = state.incr('attempts.' + params.id);
 if (n >= 3) return respond(200, { id: params.id, status: 'OK' });
 return respond(503, { error: 'retry later', attempt: n });`;
 
+const ENRICH_PLACEHOLDER = `{
+  "mocked": true,
+  "customer": { "tier": "{{get state (concat 'tiers.' headers.personid)}}" },
+  "debug": "$remove"
+}`;
+
 const SCRIPT_HELP = `req, params, query, headers, cookies, body, vars     dati della richiesta (vars: passati al template)
+backend                        modalità "arricchisci": { status, headers, body } del backend; modifica backend.body e non restituire nulla
 state.get(p) .set(p,v) .merge(p,v) .incr(p,n) .push(p,v) .remove(p) .all()
 respond(status, body, headers?)  |  return { status, headers, body }
 await forward({ method?, path?, headers?, body? })  → { status, headers, body }  (risposta del backend, modificabile)

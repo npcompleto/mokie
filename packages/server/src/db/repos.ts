@@ -125,6 +125,8 @@ export class Repos {
     pathPattern: r.path_pattern,
     conditionMode: r.condition_mode,
     conditions: parse(r.conditions, []),
+    mode: r.mode ?? 'replace',
+    enrich: { bodyMode: 'merge', keepStatus: true, skipOnError: true, ...parse(r.enrich, {}) },
     response: parse(r.response, { status: 200, headers: {}, body: '', delayMs: 0 }),
     effects: parse(r.effects, []),
     script: r.script,
@@ -155,8 +157,8 @@ export class Repos {
     const t = now();
     const r = this.db
       .prepare(
-        `INSERT INTO mocks (collection_id, name, enabled, priority, method, path_pattern, condition_mode, conditions, response, effects, script, created_from_traffic_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO mocks (collection_id, name, enabled, priority, method, path_pattern, condition_mode, conditions, mode, enrich, response, effects, script, created_from_traffic_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         m.collectionId,
@@ -167,6 +169,8 @@ export class Repos {
         m.pathPattern,
         m.conditionMode,
         json(m.conditions),
+        m.mode,
+        json(m.enrich),
         json(m.response),
         json(m.effects),
         m.script,
@@ -179,7 +183,7 @@ export class Repos {
   updateMock(id: number, m: MockInput): Mock | undefined {
     this.db
       .prepare(
-        `UPDATE mocks SET collection_id=?, name=?, enabled=?, priority=?, method=?, path_pattern=?, condition_mode=?, conditions=?, response=?, effects=?, script=?, updated_at=? WHERE id=?`,
+        `UPDATE mocks SET collection_id=?, name=?, enabled=?, priority=?, method=?, path_pattern=?, condition_mode=?, conditions=?, mode=?, enrich=?, response=?, effects=?, script=?, updated_at=? WHERE id=?`,
       )
       .run(
         m.collectionId,
@@ -190,6 +194,8 @@ export class Repos {
         m.pathPattern,
         m.conditionMode,
         json(m.conditions),
+        m.mode,
+        json(m.enrich),
         json(m.response),
         json(m.effects),
         m.script,

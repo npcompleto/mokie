@@ -59,6 +59,22 @@ export const ResponseSpecSchema = z.object({
 });
 export type ResponseSpec = z.infer<typeof ResponseSpecSchema>;
 
+/**
+ * `enrich` mode: the request still goes to the backend and the mock changes its response.
+ * - bodyMode `merge`: the rendered mock body (JSON) is deep-merged into the backend's JSON body
+ *   (objects merged field by field, arrays and values replaced; a field set to "$remove" is deleted)
+ * - bodyMode `template`: the rendered mock body replaces the backend body (use {{backend.body…}} to keep parts of it)
+ * Mock headers are added/overwritten (an empty value removes the header). Templates see `backend.status/headers/body`.
+ */
+export const EnrichSpecSchema = z.object({
+  bodyMode: z.enum(['merge', 'template']).default('merge'),
+  /** keep the backend status (otherwise the mock status is used) */
+  keepStatus: z.boolean().default(true),
+  /** backend answered 4xx/5xx: return its response untouched, without effects */
+  skipOnError: z.boolean().default(true),
+});
+export type EnrichSpec = z.infer<typeof EnrichSpecSchema>;
+
 export const MockInputSchema = z.object({
   collectionId: z.number().int().nullable().default(null),
   name: z.string().min(1),
@@ -69,6 +85,9 @@ export const MockInputSchema = z.object({
   /** `all` = every condition must match (AND), `any` = at least one (OR) */
   conditionMode: z.enum(['all', 'any']).default('all'),
   conditions: z.array(ConditionSchema).default([]),
+  /** `replace`: the mock answers instead of the backend; `enrich`: the backend answers and the mock changes its response */
+  mode: z.enum(['replace', 'enrich']).default('replace'),
+  enrich: EnrichSpecSchema.default({}),
   response: ResponseSpecSchema.default({}),
   effects: z.array(EffectSchema).default([]),
   /** Optional JS script. When set it takes over response generation. */

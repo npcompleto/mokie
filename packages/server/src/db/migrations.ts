@@ -108,4 +108,8 @@ export const migrations: string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  /* 3: enrich mode */ `
+  ALTER TABLE mocks ADD COLUMN mode TEXT NOT NULL DEFAULT 'replace';
+  ALTER TABLE mocks ADD COLUMN enrich TEXT NOT NULL DEFAULT '{}';
+  `,
 ];

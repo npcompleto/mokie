@@ -7,13 +7,29 @@ import type { Bus } from '../traffic/bus.ts';
 import { FLOW_PREFIX, FlowService } from '../flows/service.ts';
 import { applyEffects } from './effects.ts';
 import { evaluateMock, findMock, type MockEvaluation } from './matcher.ts';
-import { forward, selectBackend } from './proxy.ts';
-import { flattenHeaders, isTextual, toMokieRequest } from './request.ts';
+import { forward, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts';
+import { flattenHeaders, isTextual, parseBody, toMokieRequest } from './request.ts';
 import { runScript } from './sandbox.ts';
 import { render, type TemplateContext } from './template.ts';
 import type { IncomingReq, MokieRequest, OutgoingRes } from './types.ts';
 
 const PASS = Symbol('pass');
+const firstHeader = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** objects merged field by field, anything else replaced; "$remove" deletes the field */
+export function deepMerge(a: unknown, b: unknown): unknown {
+  if (b === '$remove') return undefined;
+  if (!isPlainObject(a) || !isPlainObject(b)) return stripRemove(b);
+  const out: Record<string, unknown> = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const m = deepMerge(a[k], v);
+    if (m === undefined) delete out[k];
+    else out[k] = m;
+  }
+  return out;
+}
+const stripRemove = (v: unknown): unknown =>
+  isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '$remove').map(([k, x]) => [k, stripRemove(x)])) : v;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Engine {
@@ -126,6 +142,45 @@ export class Engine {
     const ctx = this.makeContext(req);
     const base = { source: 'mock' as const, mockId: mock.id };
 
+    // enrich mode: call the backend first, its response is available to script, effects and templates as `backend`
+    let upstream: { res: ProxiedResponse; backendId: number; original: string } | undefined;
+    if (mock.mode === 'enrich') {
+      const backend = selectBackend(this.repos.listBackends(), req);
+      const fail = (msg: string): OutgoingRes => ({
+        status: 502,
+        headers: { 'content-type': 'application/json' },
+        body: Buffer.from(JSON.stringify({ mokie: msg, mock: mock.name })),
+        source: 'error',
+        mockId: mock.id,
+        backendId: backend?.id ?? null,
+        note: `${mock.name}: ${msg}`,
+      });
+      if (!backend) return fail('modalità arricchimento: nessun backend configurato per questo path');
+      let res: ProxiedResponse;
+      try {
+        res = await forward(backend, inReq, req);
+      } catch (e) {
+        return fail(`backend non raggiungibile: ${(e as Error).message}`);
+      }
+      if (mock.enrich.skipOnError && res.status >= 400) {
+        return {
+          status: res.status,
+          statusMessage: res.statusMessage,
+          headers: res.headers,
+          rawHeaders: res.rawHeaders,
+          body: res.body,
+          logBody: res.decoded,
+          source: 'proxy',
+          mockId: mock.id,
+          backendId: backend.id,
+          note: `${mock.name}: arricchimento saltato (backend ${res.status})`,
+        };
+      }
+      const body = parseBody(res.decoded, firstHeader(res.headers['content-type']));
+      ctx.backend = { status: res.status, headers: flattenHeaders(res.headers), body };
+      upstream = { res, backendId: backend.id, original: JSON.stringify(body ?? null) };
+    }
+
     let scripted: unknown;
     if (mock.script.trim()) {
       scripted = await runScript(mock.script, this.scriptScope(mock, inReq, req, ctx));
@@ -137,7 +192,9 @@ export class Engine {
 
     let out: OutgoingRes;
     if (scripted !== undefined && scripted !== null && typeof scripted === 'object') {
-      out = { ...this.fromScriptResult(scripted as Record<string, unknown>), ...base };
+      out = { ...this.fromScriptResult(scripted as Record<string, unknown>), ...base, backendId: upstream?.backendId ?? null };
+    } else if (upstream) {
+      out = { ...this.enrichResponse(mock, ctx, upstream.res, upstream.original), ...base, backendId: upstream.backendId };
     } else {
       const spec = mock.response;
       const headers: Record<string, string> = {};
@@ -145,8 +202,64 @@ export class Engine {
       out = { status: spec.status, headers, body: Buffer.from(render(spec.body ?? '', ctx)), ...base };
     }
     if (mock.response.delayMs) await sleep(mock.response.delayMs);
-    out.note = mock.name;
+    out.note = out.note ? `${mock.name}: ${out.note}` : mock.name;
     return out;
+  }
+
+  /**
+   * Build the enriched response: backend status line and headers (case and order kept) plus the mock's headers,
+   * body merged with (or replaced by) the mock body. Content-Encoding is dropped since the body is sent decoded.
+   */
+  private enrichResponse(mock: Mock, ctx: TemplateContext, res: ProxiedResponse, original: string): Omit<OutgoingRes, 'source'> {
+    const spec = mock.response;
+    const view = ctx.backend as { body: unknown };
+    const rendered = render(spec.body ?? '', ctx);
+    let body: Buffer;
+    let note = '';
+    if (mock.enrich.bodyMode === 'template') body = Buffer.from(rendered);
+    else {
+      let current = view.body;
+      if (rendered.trim()) {
+        let patch: unknown;
+        try {
+          patch = JSON.parse(rendered);
+        } catch (e) {
+          throw new Error(`body del mock non è JSON valido: ${(e as Error).message}`);
+        }
+        if (current !== null && typeof current === 'object') current = deepMerge(current, patch);
+        else note = 'risposta del backend non JSON: body lasciato invariato';
+      }
+      // untouched → the backend's bytes as they were (keeps its formatting)
+      if (JSON.stringify(current ?? null) === original) body = res.decoded;
+      else body = Buffer.from(typeof current === 'string' ? current : JSON.stringify(current));
+    }
+
+    let raw = res.rawHeaders;
+    const drop = (name: string) => (raw = raw.filter((_, i, a) => (i % 2 === 0 ? a[i] : a[i - 1]).toLowerCase() !== name));
+    drop('content-encoding');
+    drop('content-length');
+    for (const [k, v] of Object.entries(spec.headers ?? {})) {
+      const value = render(v, ctx);
+      if (value === '') drop(k.toLowerCase());
+      else raw = setRaw(raw, k, value);
+    }
+    raw = setRaw(raw, 'Content-Length', String(body.length));
+    const headers: Record<string, string | string[]> = {};
+    for (let i = 0; i < raw.length; i += 2) {
+      const k = raw[i].toLowerCase();
+      if (k === 'content-length') continue;
+      const cur = headers[k];
+      headers[k] = cur === undefined ? raw[i + 1] : Array.isArray(cur) ? [...cur, raw[i + 1]] : [cur, raw[i + 1]];
+    }
+    const keep = mock.enrich.keepStatus;
+    return {
+      status: keep ? res.status : spec.status,
+      statusMessage: keep ? res.statusMessage : undefined,
+      headers,
+      rawHeaders: raw,
+      body,
+      note,
+    };
   }
 
   private fromScriptResult(r: Record<string, unknown>): Omit<OutgoingRes, 'source'> {
@@ -178,6 +291,8 @@ export class Engine {
       body: req.body,
       cookies: req.cookies,
       vars: ctx.vars,
+      /** enrich mode: the backend response ({status, headers, body}); change backend.body and return nothing to enrich it */
+      backend: ctx.backend,
       state: {
         get: (p = '') => state.get(p),
         set: (p: string, v: unknown) => state.set(p, v),

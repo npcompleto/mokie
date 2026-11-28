@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Script · Mokie</title>
+<meta name="description" content="JavaScript per i casi complessi: logica, chiamate al backend, stato.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html" class="active">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Script</h1><p class="lead">Per i casi che le condizioni e i template non coprono, un mock può avere uno script JavaScript: logica arbitraria, accesso allo stato, chiamate al backend.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#quando">Quando usarlo</a></li><li><a href="#risultato">Cosa restituisce</a></li><li><a href="#api">API disponibili</a></li><li><a href="#esempi">Esempi</a></li><li><a href="#limiti">Limiti</a></li></ul></nav>
+<h2 id="quando">Quando usarlo<a class="anchor" href="#quando">#</a></h2>
+<ul>
+  <li>Logica con più rami o calcoli: tentativi falliti prima del successo, limiti, validazioni.</li>
+  <li>Chiamare il backend e decidere in base alla sua risposta.</li>
+  <li>Rinunciare al mock in certi casi e lasciare passare la richiesta (<code>pass()</code>).</li>
+</ul>
+<p>Lo script si scrive nella tab <strong>Script</strong> del mock e supporta <code>await</code>.</p>
+
+<h2 id="risultato">Cosa restituisce<a class="anchor" href="#risultato">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Lo script…</th><th>Risultato</th></tr></thead><tbody><tr><td>restituisce <code>respond(status, body, headers?)</code> o un oggetto <code>{ status, headers, body }</code></td><td>quella è la risposta (un body oggetto viene serializzato in JSON)</td></tr><tr><td>restituisce <code>pass()</code></td><td>il mock rinuncia: la richiesta va al backend</td></tr><tr><td>non restituisce nulla</td><td>si usa la risposta della tab Risposta (che può leggere <code>vars</code> impostate dallo script)</td></tr></tbody></table></div>
+<p>Gli effetti dichiarativi del mock vengono applicati dopo lo script.</p>
+
+<h2 id="api">API disponibili<a class="anchor" href="#api">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Descrizione</th></tr></thead><tbody><tr><td class="wrap"><code>req</code>, <code>params</code>, <code>query</code>, <code>headers</code>, <code>cookies</code>, <code>body</code></td><td class="wrap">Dati della richiesta, come nei template.</td></tr><tr><td class="wrap"><code>vars</code></td><td class="wrap">Oggetto da riempire per il template della risposta: <code>vars.total = 10</code> → <code>{{vars.total}}</code>.</td></tr><tr><td class="wrap"><code>state.get(p)</code> <code>.set(p, v)</code> <code>.merge(p, v)</code> <code>.incr(p, n)</code> <code>.push(p, v)</code> <code>.remove(p)</code> <code>.all()</code></td><td class="wrap">Lettura e modifica dello <a href="stato.html">stato</a>.</td></tr><tr><td class="wrap"><code>state.find(p, criterio)</code> <code>.filter(p, criterio)</code></td><td class="wrap">Primo / tutti gli elementi che corrispondono.</td></tr><tr><td class="wrap"><code>state.pull(p, criterio)</code> <code>.update(p, criterio, modifiche)</code></td><td class="wrap">Toglie / modifica gli elementi che corrispondono; restituiscono quanti.</td></tr><tr><td class="wrap"><code>respond(status, body, headers?)</code></td><td class="wrap">Costruisce la risposta.</td></tr><tr><td class="wrap"><code>await forward({ method?, path?, headers?, body? })</code></td><td class="wrap">Chiama il backend (con eventuali modifiche) e restituisce <code>{ status, headers, body }</code>, con il body già decodificato.</td></tr><tr><td class="wrap"><code>pass()</code></td><td class="wrap">Rinuncia al mock.</td></tr><tr><td class="wrap"><code>backend</code></td><td class="wrap">In modalità <a href="arricchimento.html">arricchisci</a>: la risposta del backend, modificabile.</td></tr><tr><td class="wrap"><code>flow.url(slug, ctx)</code></td><td class="wrap">Crea una sessione di <a href="flussi.html">pagina di flusso</a> e ne restituisce l'URL.</td></tr><tr><td class="wrap"><code>template(str)</code></td><td class="wrap">Esegue un template Handlebars con il contesto della richiesta.</td></tr><tr><td class="wrap"><code>uuid()</code>, <code>await sleep(ms)</code>, <code>console.log(…)</code></td><td class="wrap">Utilità; i log finiscono nella console del server.</td></tr></tbody></table></div>
+
+<h2 id="esempi">Esempi<a class="anchor" href="#esempi">#</a></h2>
+<h3>Errore temporaneo, poi successo</h3>
+<div class="codetitle">script</div><pre><code>const n = state.incr('attempts.' + params.id);
+if (n &lt; 3) return respond(503, { error: 'retry later', attempt: n });
+state.remove('attempts.' + params.id);
+// nessun return: risponde la tab "Risposta"</code></pre>
+<h3>Chiamare il backend e modificarne la risposta</h3>
+<div class="codetitle">script</div><pre><code>const res = await forward();
+res.body.items = res.body.items.map((i) =&gt; ({ ...i, discounted: i.price &gt; 100 }));
+return res;</code></pre>
+<h3>Mock solo per alcuni utenti</h3>
+<div class="codetitle">script</div><pre><code>if (!state.find('vipUsers', { id: headers['x-user'] })) return pass();
+return respond(200, { tier: 'vip', since: state.get('vipSince.' + headers['x-user']) });</code></pre>
+
+<h2 id="limiti">Limiti<a class="anchor" href="#limiti">#</a></h2>
+<ul>
+  <li>La parte sincrona di uno script ha un timeout di <strong>1 secondo</strong>; l'esecuzione complessiva (con <code>await</code>) di <strong>15 secondi</strong>. Oltre, la risposta è un errore 500 registrato nel Traffico.</li>
+  <li>La sintassi viene controllata al salvataggio.</li>
+  <li>Disponibili gli oggetti standard di JavaScript (<code>JSON</code>, <code>Math</code>, <code>Date</code>, …); non ci sono <code>require</code>, accesso al file system o alla rete se non tramite <code>forward()</code>.</li>
+</ul>
+<div class="callout warn"><p>Gli script girano in <code>node:vm</code>, che <strong>non</strong> è una sandbox di sicurezza: chi può modificare i mock può eseguire codice sul server. Vedi <a href="installazione.html#sicurezza">Sicurezza</a>.</p></div>
+
+<nav class="pager"><a class="prev" href="flussi.html"><small>← Precedente</small>Flussi interattivi</a><a class="next" href="import-export.html"><small>Successiva →</small>Import, export e API</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

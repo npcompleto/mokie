@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flussi interattivi · Mokie</title>
+<meta name="description" content="Pagine con pulsanti di esito (OK / KO) che reindirizzano al client.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html" class="active">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Flussi interattivi</h1><p class="lead">Una pagina di flusso è una pagina web servita da Mokie con un pulsante per ogni esito. Simula i passaggi che nel mondo reale avvengono su un sito esterno: pagamenti, login, firme, verifiche.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#problema">Il problema</a></li><li><a href="#passi">Il flusso, passo per passo</a></li><li><a href="#pagina">Configurare una pagina</a></li><li><a href="#contesto">Il contesto della sessione</a></li><li><a href="#sessioni">Sessioni</a></li><li><a href="#automazione">Nei test automatici</a></li><li><a href="#esempio">L'esempio incluso</a></li></ul></nav>
+<h2 id="problema">Il problema<a class="anchor" href="#problema">#</a></h2>
+<p>Molti processi passano da una pagina di terze parti: l'app chiama un'API, riceve un URL, ci manda l'utente, e l'utente
+torna a un <em>redirect URL</em> con l'esito. In test è difficile ottenere gli esiti negativi (fondi insufficienti, carta
+scaduta, 3DS fallito…). Con Mokie la pagina esterna diventa una pagina con un pulsante per ogni esito.</p>
+
+<h2 id="passi">Il flusso, passo per passo<a class="anchor" href="#passi">#</a></h2>
+<ol class="steps">
+  <li>Il client chiama <code>POST /payments</code> con <code>{"redirect_url": "https://shop/done", "orderId": "A1"}</code>.</li>
+  <li>Il mock risponde con <code>{"paymentUrl": "{{flowUrl 'payment' redirectUrl=body.redirect_url orderId=body.orderId}}"}</code>: l'helper crea una <strong>sessione</strong> che ricorda quei parametri e restituisce <code>http://&lt;mokie&gt;:8080/__mokie/p/&lt;token&gt;</code>.</li>
+  <li>L'utente (o il test) apre l'URL e vede la pagina con i pulsanti.</li>
+  <li>Il pulsante scelto applica i suoi <strong>effetti</strong> sullo stato (es. <code>payments.A1.status = FAILED</code>) e reindirizza (303) a <code>https://shop/done?status=KO&amp;code=INSUFFICIENT_FUNDS&amp;orderId=A1</code>.</li>
+  <li>Le chiamate successive, come <code>GET /payments/A1</code>, rispondono in modo coerente leggendo lo stato.</li>
+</ol>
+<figure class="narrow"><img src="img/pagina-flusso.png" alt="La pagina servita da Mokie. In &quot;Dettagli sessione&quot; si vedono i parametri ricevuti." loading="lazy"><figcaption>La pagina servita da Mokie. In "Dettagli sessione" si vedono i parametri ricevuti.</figcaption></figure>
+
+<h2 id="pagina">Configurare una pagina<a class="anchor" href="#pagina">#</a></h2>
+<figure><img src="img/flussi.png" alt="L&#x27;editor delle pagine di flusso." loading="lazy"><figcaption>L'editor delle pagine di flusso.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significato</th></tr></thead><tbody><tr><td><strong>Titolo</strong> e <strong>descrizione</strong></td><td>Testi mostrati nella pagina.</td></tr><tr><td><strong>Slug</strong></td><td>Nome usato da <code>flowUrl</code>: <code>{{flowUrl 'payment' …}}</code>.</td></tr><tr><td><strong>Durata sessione</strong></td><td>Secondi di validità del link; <code>0</code> = nessuna scadenza.</td></tr><tr><td><strong>Redirect URL</strong></td><td>Template dell'indirizzo di ritorno. Default <code>{{ctx.redirectUrl}}</code>.</td></tr><tr><td><strong>Azioni (CTA)</strong></td><td>I pulsanti, nell'ordine in cui compaiono.</td></tr></tbody></table></div>
+<h3>Ogni pulsante</h3>
+<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significato</th></tr></thead><tbody><tr><td>ID</td><td>Identificativo usato nell'URL e da <code>?choose=</code>: <code>ok</code>, <code>ko-funds</code>, …</td></tr><tr><td>Etichetta, esito, colore</td><td>Testo del pulsante, sottotitolo, colore (verde, rosso, arancio, blu, grigio).</td></tr><tr><td>Parametri aggiunti al redirect</td><td>Coppie nome/valore aggiunte alla query del redirect; i valori sono template: <code>orderId</code> = <code>{{ctx.orderId}}</code>.</td></tr><tr><td>Effetti sullo stato</td><td>Gli stessi <a href="stato.html#effetti">effetti</a> dei mock, con accesso a <code>ctx</code>.</td></tr><tr><td>Ritardo</td><td>Attesa prima del redirect, per simulare l'elaborazione.</td></tr></tbody></table></div>
+<p>Il pulsante <strong>Prova</strong> dell'editor crea una sessione di test e apre la pagina.</p>
+
+<h2 id="contesto">Il contesto della sessione<a class="anchor" href="#contesto">#</a></h2>
+<p>I parametri passati a <code>flowUrl</code> diventano <code>ctx</code>, disponibile nel redirect, nei parametri e negli
+effetti dei pulsanti:</p>
+<pre><code>{{flowUrl 'payment' redirectUrl=body.redirect_url orderId=body.orderId amount=body.amount}}
+                    → ctx.redirectUrl, ctx.orderId, ctx.amount</code></pre>
+<p>Se il redirect URL contiene già dei parametri, quelli dei pulsanti vengono aggiunti in coda:
+<code>https://shop/done?ref=x</code> → <code>https://shop/done?ref=x&amp;status=OK&amp;orderId=A1</code>.</p>
+
+<h2 id="sessioni">Sessioni<a class="anchor" href="#sessioni">#</a></h2>
+<ul>
+  <li>Le sessioni sono <strong>monouso</strong>: dopo una scelta, un nuovo clic risponde 409 con una pagina di errore.</li>
+  <li>Una sessione scaduta risponde 410.</li>
+  <li>La pagina Flussi elenca le sessioni recenti con lo stato (in attesa, completata, scaduta) e il pulsante scelto.</li>
+  <li>L'URL usa <code>MOKIE_PUBLIC_URL</code> (o l'impostazione <em>URL pubblico</em>) se configurato, altrimenti l'host con cui il client ha chiamato Mokie.</li>
+</ul>
+
+<h2 id="automazione">Nei test automatici<a class="anchor" href="#automazione">#</a></h2>
+<p>Per saltare la pagina basta indicare il pulsante nell'URL; Mokie applica la scelta e reindirizza subito:</p>
+<pre><code>curl -i "http://localhost:8080/__mokie/p/&lt;token&gt;?choose=ko-funds"
+<span class="c"># HTTP/1.1 303 See Other</span>
+<span class="c"># location: https://shop/done?status=KO&amp;code=INSUFFICIENT_FUNDS&amp;orderId=A1</span></code></pre>
+<p>Dentro uno <a href="script.html">script</a> si può creare una sessione con <code>flow.url(slug, ctx)</code>.</p>
+
+<h2 id="esempio">L'esempio incluso<a class="anchor" href="#esempio">#</a></h2>
+<p><code>examples/payment-flow.json</code> contiene la pagina <em>Pagamento simulato</em> con cinque esiti (Paga ora, Fondi
+insufficienti, Carta scaduta, Autenticazione 3DS fallita, Annulla), il mock <code>POST /payments</code> che crea il link e
+<code>GET /payments/:orderId</code> che legge lo stato. Si importa da <strong>Impostazioni → Importa</strong>.</p>
+
+<nav class="pager"><a class="prev" href="test-data.html"><small>← Precedente</small>Test Data</a><a class="next" href="script.html"><small>Successiva →</small>Script</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

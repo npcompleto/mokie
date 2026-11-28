@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installazione e avvio · Mokie</title>
+<meta name="description" content="Mokie è un mock server per API HTTP con stato condiviso e persistente, proxy verso i backend reali, ispezione del traffico e flussi interattivi.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html" class="active">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Introduzione</div><h1>Installazione e avvio</h1><p class="lead">Requisiti, avvio da sorgente o con Docker, configurazione e primi passi.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#requisiti">Requisiti</a></li><li><a href="#sorgente">Avvio da sorgente</a></li><li><a href="#docker">Con Docker</a></li><li><a href="#sviluppo">In sviluppo</a></li><li><a href="#configurazione">Configurazione</a></li><li><a href="#primi-passi">Primi passi</a></li><li><a href="#path-riservati">Path riservati</a></li><li><a href="#dati">Dove sono i dati</a></li><li><a href="#sicurezza">Sicurezza</a></li></ul></nav>
+<h2 id="requisiti">Requisiti<a class="anchor" href="#requisiti">#</a></h2>
+<ul>
+  <li><strong>Node.js 24 o superiore</strong>: Mokie usa il modulo integrato <code>node:sqlite</code>, quindi non servono database esterni né dipendenze native.</li>
+  <li>In alternativa, <strong>Docker</strong>.</li>
+</ul>
+
+<h2 id="sorgente">Avvio da sorgente<a class="anchor" href="#sorgente">#</a></h2>
+<pre><code>git clone https://github.com/npcompleto/mokie.git
+cd mokie
+npm install
+npm run build     # compila la UI
+npm start         # avvia Mokie su http://localhost:8080</code></pre>
+<p>Apri <strong><a href="http://localhost:8080/_admin/">http://localhost:8080/_admin/</a></strong> per la UI di amministrazione.
+La stessa porta riceve le chiamate dei tuoi client.</p>
+
+<h2 id="docker">Con Docker<a class="anchor" href="#docker">#</a></h2>
+<pre><code>docker compose up --build</code></pre>
+<p>Il <code>docker-compose.yml</code> espone la porta <code>8080</code> e salva il database nel volume <code>mokie-data</code>,
+così mock e stato sopravvivono ai riavvii del container.</p>
+
+<h2 id="sviluppo">In sviluppo<a class="anchor" href="#sviluppo">#</a></h2>
+<pre><code>npm run dev</code></pre>
+<p>Avvia il server con ricarica automatica sulla porta 8080 e la UI con Vite su
+<a href="http://localhost:5173/_admin/">http://localhost:5173/_admin/</a> (le chiamate alle API vengono girate al server).</p>
+<pre><code>npm test          # test unitari e di integrazione (vitest)
+npm run typecheck</code></pre>
+
+<h2 id="configurazione">Configurazione<a class="anchor" href="#configurazione">#</a></h2>
+<p>Si configura con variabili d'ambiente; tutto il resto si imposta dalla UI.</p>
+<div class="table-wrap"><table><thead><tr><th>Variabile</th><th>Default</th><th>Significato</th></tr></thead><tbody><tr><td><code>MOKIE_PORT</code></td><td><code>8080</code></td><td>L'unica porta: a questa puntano i client, la UI è su <code>/_admin/</code>.</td></tr><tr><td><code>MOKIE_HOST</code></td><td><code>0.0.0.0</code></td><td>Interfaccia di ascolto. Usa <code>127.0.0.1</code> per accettare solo connessioni locali.</td></tr><tr><td><code>MOKIE_DB_PATH</code></td><td><code>data/mokie.db</code></td><td>File SQLite con mock, stato, dataset, sessioni e traffico.</td></tr><tr><td><code>MOKIE_PUBLIC_URL</code></td><td>—</td><td>Base degli URL delle pagine di flusso, es. <code>https://mokie.test.example.com</code>. Se vuota viene ricavata dall'header <code>Host</code> della richiesta.</td></tr></tbody></table></div>
+<p>Da <strong>Impostazioni</strong> nella UI si regolano anche il numero di richieste conservate nel traffico, la dimensione
+massima dei body salvati e cosa rispondere quando né un mock né un backend corrispondono (404 o 502).</p>
+<figure><img src="img/impostazioni.png" alt="Impostazioni: URL pubblico, conservazione del traffico, fallback, import ed export." loading="lazy"><figcaption>Impostazioni: URL pubblico, conservazione del traffico, fallback, import ed export.</figcaption></figure>
+
+<h2 id="primi-passi">Primi passi<a class="anchor" href="#primi-passi">#</a></h2>
+<ol class="steps">
+  <li><strong>Aggiungi un backend</strong> in <a href="proxy.html">Backend</a>: ad esempio <code>https://api.staging.example.com</code> con prefisso <code>/</code>.</li>
+  <li><strong>Punta il client a Mokie</strong>: nell'app o nei test sostituisci l'URL del backend con <code>http://localhost:8080</code>. Tutto continua a funzionare come prima, passando da Mokie.</li>
+  <li><strong>Guarda il <a href="traffico.html">Traffico</a></strong>: vedi ogni richiesta con header, body e risposta.</li>
+  <li><strong>Crea un mock</strong> da una richiesta con <em>Crea mock</em>, modifica la risposta, aggiungi una condizione e salva. Da quel momento quella chiamata risponde il mock.</li>
+</ol>
+
+<h2 id="path-riservati">Path riservati<a class="anchor" href="#path-riservati">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Path</th><th>Uso</th></tr></thead><tbody><tr><td><code>/_admin/</code></td><td>UI di amministrazione (<code>/_admin</code> reindirizza qui).</td></tr><tr><td><code>/_admin/api/…</code></td><td>API REST di amministrazione ed eventi live. Vedi <a href="import-export.html#api">API</a>.</td></tr><tr><td><code>/__mokie/p/…</code></td><td>Pagine dei <a href="flussi.html">flussi interattivi</a>.</td></tr><tr><td>tutto il resto</td><td>Le tue API: mock oppure inoltro al backend. Anche <code>/api/…</code> appartiene alle tue API.</td></tr></tbody></table></div>
+
+<h2 id="dati">Dove sono i dati<a class="anchor" href="#dati">#</a></h2>
+<p>Tutto è in un file SQLite (<code>MOKIE_DB_PATH</code>). Per un backup basta copiarlo a server fermo; per condividere la
+configurazione con il team è più comodo l'<a href="import-export.html">export JSON</a>, che si può versionare in git.</p>
+
+<h2 id="sicurezza">Sicurezza<a class="anchor" href="#sicurezza">#</a></h2>
+<div class="callout warn"><b>Mokie è uno strumento di sviluppo e test.</b>
+<p>La UI e le API di amministrazione non hanno autenticazione e gli script dei mock girano in <code>node:vm</code> con un
+timeout, che <strong>non</strong> è una sandbox di sicurezza. Usa Mokie in locale o in ambienti di test raggiungibili solo da
+persone fidate; non esporlo su Internet.</p></div>
+
+<nav class="pager"><a class="prev" href="index.html"><small>← Precedente</small>Panoramica</a><a class="next" href="proxy.html"><small>Successiva →</small>Proxy e backend</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 # Mokie モキ
 
+📖 **Documentazione:** https://npcompleto.github.io/mokie/
+
 Mock server per API HTTP con **stato condiviso e persistente**, **proxy passthrough** verso i backend reali,
 **ispezione del traffico** e **flussi interattivi** (pagine con CTA che reindirizzano al client).
 
@@ -60,6 +62,24 @@ stato condiviso, es. `orders.{{params.id}}.status`) e `script` (espressione JS).
 `contains`, `notContains`, `regex`, `exists`, `notExists`, `gt`, `lt`, `hasItem`, `notHasItem`. Chiavi e valori accettano template.
 `hasItem` è vero se il valore è una lista (o un oggetto di record) con un elemento che corrisponde al criterio,
 es. `state` · `pagamenti.{{headers.personid}}` · `hasItem` · `{"titleid":"{{body.titleid}}"}`.
+
+#### Modalità "arricchisci"
+Di default un mock **sostituisce** la risposta. In modalità **arricchisci** la richiesta va comunque al backend e il mock
+modifica la sua risposta:
+
+- **Unisci** (default): il body del mock è un JSON unito a quello del backend, campo per campo negli oggetti (liste e
+  valori vengono sostituiti); `"$remove"` cancella un campo. Con il body vuoto la risposta del backend resta invariata.
+- **Sostituisci**: il body del mock diventa la risposta e usa i dati del backend, es. `{"data": {{json backend.body}}}`.
+- Gli header del mock vengono aggiunti o sovrascritti (valore vuoto = rimuovi). Gli altri header e lo status restano
+  quelli del backend, salvo disattivare *Mantieni lo status del backend*.
+- Template, effetti e script vedono `backend.status`, `backend.headers`, `backend.body`. Uno script può modificare
+  `backend.body` direttamente e non restituire nulla.
+- Se il backend risponde 4xx/5xx la sua risposta passa invariata e gli effetti non vengono applicati (disattivabile con
+  *Non arricchire gli errori*).
+
+```json
+{ "label": "{{backend.body.name}} ({{headers.personid}})", "promo": {"active": true}, "internalId": "$remove" }
+```
 
 Le **collection** raggruppano i mock in scenari attivabili/disattivabili in blocco.
 
