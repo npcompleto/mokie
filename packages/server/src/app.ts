@@ -7,6 +7,7 @@ import { StateStore } from './state/store.ts';
 import { Bus } from './traffic/bus.ts';
 import { Engine } from './engine/engine.ts';
 import { registerAdminRoutes } from './admin/routes.ts';
+import { hostnameOf, installAdminGuard } from './admin/guard.ts';
 import { ADMIN_PREFIX, type MokieConfig } from './config.ts';
 
 export type Mokie = {
@@ -105,6 +106,13 @@ async function registerAdmin(app: FastifyInstance, mokie: Mokie) {
   const { config } = mokie;
   await app.register(
     async (admin) => {
+      installAdminGuard(admin, {
+        allowedHosts: config.adminAllowedHosts ?? [],
+        extraHosts: () =>
+          [config.publicUrl, mokie.repos.getSettings().publicUrl]
+            .map((u) => hostnameOf(u, true))
+            .filter((h): h is string => !!h),
+      });
       registerAdminRoutes(admin, mokie);
       if (existsSync(config.uiDir)) {
         // wildcard (default): files are resolved at request time, so a rebuild of the UI is picked up without a restart

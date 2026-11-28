@@ -31,6 +31,7 @@ beforeAll(async () => {
     host: '127.0.0.1',
     adminPort: 9090,
     adminHost: '127.0.0.1',
+    adminAllowedHosts: ['mokie.apps.example.com'],
     dbPath: join(dir, 'test.db'),
     uiDir: '/nonexistent',
     publicUrl: '',

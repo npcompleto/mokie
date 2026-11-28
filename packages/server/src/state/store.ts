@@ -9,10 +9,33 @@ export function splitPath(path: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Path segments that would reach `Object.prototype` (or a constructor) instead of a key of the state.
+ * State paths are often templates fed with request data (`orders.{{params.id}}.status`): without this guard a
+ * request for `/orders/__proto__` would pollute the prototype of every object in the process.
+ */
+const RESERVED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export class InvalidStatePathError extends Error {
+  readonly statusCode = 400;
+  constructor(path: string, segment: string) {
+    super(`Percorso di stato non valido "${path}": il segmento "${segment}" è riservato`);
+  }
+}
+
+/** Split a path that is about to be written: reserved segments are rejected. */
+function splitWritePath(path: string): string[] {
+  const parts = splitPath(path);
+  const bad = parts.find((p) => RESERVED_SEGMENTS.has(p));
+  if (bad !== undefined) throw new InvalidStatePathError(path, bad);
+  return parts;
+}
+
+/** Read a nested value. Only own properties are followed, so `constructor`, `__proto__`, `toString`… are undefined. */
 export function getIn(obj: unknown, parts: string[]): unknown {
   let cur: any = obj;
   for (const p of parts) {
-    if (cur == null || typeof cur !== 'object') return undefined;
+    if (cur == null || typeof cur !== 'object' || !Object.hasOwn(cur, p)) return undefined;
     cur = cur[p];
   }
   return cur;
@@ -22,7 +45,7 @@ function setIn(obj: Record<string, any>, parts: string[], value: unknown) {
   let cur: any = obj;
   for (let i = 0; i < parts.length - 1; i++) {
     const p = parts[i];
-    if (cur[p] == null || typeof cur[p] !== 'object') cur[p] = {};
+    if (!Object.hasOwn(cur, p) || cur[p] == null || typeof cur[p] !== 'object') cur[p] = {};
     cur = cur[p];
   }
   cur[parts[parts.length - 1]] = value;
@@ -33,7 +56,7 @@ function deleteIn(obj: Record<string, any>, parts: string[]) {
   if (parent && typeof parent === 'object') {
     const k = parts[parts.length - 1];
     if (Array.isArray(parent) && /^\d+$/.test(k)) parent.splice(Number(k), 1);
-    else delete parent[k];
+    else if (Object.hasOwn(parent, k)) delete parent[k];
   }
 }
 
@@ -70,7 +93,7 @@ export class StateStore {
   }
 
   set(path: string, value: unknown) {
-    const parts = splitPath(path);
+    const parts = splitWritePath(path);
     if (!parts.length) {
       this.replaceAll((value ?? {}) as Record<string, any>);
       return;
@@ -101,10 +124,11 @@ export class StateStore {
   }
 
   remove(path: string) {
-    const parts = splitPath(path);
+    const parts = splitWritePath(path);
     if (!parts.length) return this.replaceAll({});
-    if (parts.length === 1) delete this.data[parts[0]];
-    else deleteIn(this.data, parts);
+    if (parts.length === 1) {
+      if (Object.hasOwn(this.data, parts[0])) delete this.data[parts[0]];
+    } else deleteIn(this.data, parts);
     this.persist([parts[0]]);
   }
 

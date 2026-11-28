@@ -14,6 +14,12 @@ export type MokieConfig = {
   adminPort?: number;
   /** interface of the admin port (only with adminPort); defaults to loopback */
   adminHost?: string;
+  /**
+   * extra host names the admin UI/API may be reached on (`Host` and `Origin` checks, against DNS rebinding and
+   * cross-site requests). Loopback names, IP literals and the public URL host are always allowed; an entry starting
+   * with a dot also matches its subdomains; `*` disables the check.
+   */
+  adminAllowedHosts?: string[];
   dbPath: string;
   /** directory with the built admin UI (served under /_admin/ when present) */
   uiDir: string;
@@ -35,9 +41,14 @@ export function loadConfig(env = process.env): MokieConfig {
   }
   return {
     port,
-    host: env.MOKIE_HOST ?? '0.0.0.0',
+    // loopback by default (IPv4 + IPv6); the container image sets MOKIE_HOST=0.0.0.0
+    host: env.MOKIE_HOST ?? 'localhost',
     adminPort,
     adminHost: adminPort === undefined ? undefined : (env.MOKIE_ADMIN_HOST ?? '127.0.0.1'),
+    adminAllowedHosts: (env.MOKIE_ADMIN_ALLOWED_HOSTS ?? '')
+      .split(/[\s,]+/)
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
     dbPath: env.MOKIE_DB_PATH ? resolve(env.MOKIE_DB_PATH) : new URL('../../../data/mokie.db', import.meta.url).pathname,
     uiDir: resolve(env.MOKIE_UI_DIR ?? new URL('../../ui/dist', import.meta.url).pathname),
     publicUrl: env.MOKIE_PUBLIC_URL ?? '',
