@@ -75,7 +75,7 @@ function endToEnd(raw: string[]): string[] {
 }
 
 /** Set a header in a raw list: the first occurrence keeps its position and name case, the others are dropped. */
-function setRaw(raw: string[], name: string, value: string): string[] {
+export function setRaw(raw: string[], name: string, value: string): string[] {
   const n = name.toLowerCase();
   const out: string[] = [];
   let done = false;

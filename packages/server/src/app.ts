@@ -6,6 +6,7 @@ import { Repos } from './db/repos.ts';
 import { StateStore } from './state/store.ts';
 import { Bus } from './traffic/bus.ts';
 import { Engine } from './engine/engine.ts';
+import { TestData } from './testdata/datasets.ts';
 import { registerAdminRoutes } from './admin/routes.ts';
 import { ADMIN_PREFIX, type MokieConfig } from './config.ts';
 
@@ -15,6 +16,7 @@ export type Mokie = {
   state: StateStore;
   bus: Bus;
   engine: Engine;
+  testData: TestData;
   /** main HTTP server: proxy/mock on every path, plus the admin UI + API under /_admin/ unless adminPort is set */
   app: FastifyInstance;
   /** server answering /_admin/: the same instance as `app`, or a separate one when config.adminPort is set */
@@ -35,6 +37,8 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const bus = new Bus();
   state.onChange((keys) => bus.emit('state', keys));
   const engine = new Engine(repos, state, bus);
+  const testData = new TestData(repos, state);
+  testData.loadOnStart();
 
   const app = newServer();
   const separateAdmin = config.adminPort !== undefined;
@@ -45,6 +49,7 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
     state,
     bus,
     engine,
+    testData,
     app,
     adminApp,
     close: async () => {

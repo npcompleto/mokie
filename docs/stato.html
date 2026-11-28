@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stato condiviso ed effetti · Mokie</title>
+<meta name="description" content="Un documento JSON persistente, condiviso tra tutti i mock e le pagine di flusso.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html" class="active">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Stato condiviso ed effetti</h1><p class="lead">Un unico documento JSON, salvato su SQLite e condiviso da tutti i mock e dalle pagine di flusso. È ciò che permette a una chiamata di influenzare le successive.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#perche">Perché uno stato condiviso</a></li><li><a href="#pagina">La pagina Stato</a></li><li><a href="#percorsi">Percorsi</a></li><li><a href="#effetti">Effetti</a></li><li><a href="#esempio">Esempio: un carrello</a></li><li><a href="#condizioni">Lo stato nelle condizioni</a></li></ul></nav>
+<h2 id="perche">Perché uno stato condiviso<a class="anchor" href="#perche">#</a></h2>
+<p>Le API reali hanno memoria: dopo <code>POST /cart</code>, <code>GET /cart</code> restituisce il prodotto aggiunto; dopo
+aver pagato un ordine, il suo stato è <code>PAID</code>. Con lo stato condiviso i mock si comportano allo stesso modo:
+un mock scrive, gli altri leggono.</p>
+<figure><img src="img/stato.png" alt="La pagina Stato: il documento JSON si aggiorna in tempo reale quando i mock lo modificano." loading="lazy"><figcaption>La pagina Stato: il documento JSON si aggiorna in tempo reale quando i mock lo modificano.</figcaption></figure>
+
+<h2 id="pagina">La pagina Stato<a class="anchor" href="#pagina">#</a></h2>
+<ul>
+  <li>Mostra e permette di modificare a mano l'intero documento JSON; si aggiorna da solo quando una richiesta lo cambia (se lo stai modificando, ti avvisa invece di sovrascriverlo).</li>
+  <li><strong>Svuota</strong> cancella tutto.</li>
+  <li><strong>Snapshot</strong>: salva lo stato attuale con un nome e ripristinalo quando vuoi, ad esempio prima di una suite di test.</li>
+</ul>
+<p>Lo stato sopravvive ai riavvii. Per avere sempre gli stessi dati di partenza usa i <a href="test-data.html">Test Data</a>.</p>
+
+<h2 id="percorsi">Percorsi<a class="anchor" href="#percorsi">#</a></h2>
+<p>Ci si riferisce a una parte dello stato con un percorso puntato: <code>orders.A1.status</code>, <code>cart.items</code>,
+<code>users[0].name</code>. I percorsi accettano template: <code>orders.{{params.id}}</code>.</p>
+
+<h2 id="effetti">Effetti<a class="anchor" href="#effetti">#</a></h2>
+<p>Gli effetti sono modifiche dichiarative allo stato, definite nella tab <strong>Effetti sullo stato</strong> di un mock
+o su un pulsante di una pagina di flusso. Percorso e valore accettano template; il valore viene letto come JSON quando
+possibile, altrimenti come testo.</p>
+<div class="table-wrap"><table><thead><tr><th>Effetto</th><th>Percorso</th><th>Valore</th><th>Esempio</th></tr></thead><tbody><tr><td class="wrap"><code>set</code></td><td class="wrap">chiave</td><td class="wrap">qualsiasi valore</td><td class="wrap"><code>orders.{{id 'o'}}</code> · <code>{"status":"NEW","amount":{{body.amount}}}</code></td></tr><tr><td class="wrap"><code>merge</code></td><td class="wrap">oggetto</td><td class="wrap">campi da unire</td><td class="wrap"><code>orders.{{params.id}}</code> · <code>{"status":"PAID"}</code></td></tr><tr><td class="wrap"><code>incr</code></td><td class="wrap">numero</td><td class="wrap">incremento (default 1)</td><td class="wrap"><code>counters.logins</code> · <code>1</code></td></tr><tr><td class="wrap"><code>push</code></td><td class="wrap">lista</td><td class="wrap">elemento da aggiungere</td><td class="wrap"><code>cart.items</code> · <code>{{json body}}</code></td></tr><tr><td class="wrap"><code>remove</code></td><td class="wrap">chiave</td><td class="wrap">—</td><td class="wrap"><code>sessions.{{cookies.sid}}</code></td></tr><tr><td class="wrap"><code>pull</code></td><td class="wrap">lista</td><td class="wrap">criterio: toglie gli elementi che corrispondono</td><td class="wrap"><code>cart.items</code> · <code>{"sku":"{{params.sku}}"}</code></td></tr><tr><td class="wrap"><code>update</code></td><td class="wrap">lista</td><td class="wrap">criterio (campo <em>dove</em>) + modifiche</td><td class="wrap">dove <code>{"id":"{{body.id}}"}</code> · <code>{"status":"DONE"}</code></td></tr></tbody></table></div>
+<figure><img src="img/mock-effetti.png" alt="Effetti di un mock: salva il pagamento nello stato con i dati della richiesta." loading="lazy"><figcaption>Effetti di un mock: salva il pagamento nello stato con i dati della richiesta.</figcaption></figure>
+
+<h3 id="criteri">Criteri<a class="anchor" href="#criteri">#</a></h3>
+<p><code>pull</code>, <code>update</code>, la condizione <code>hasItem</code> e gli helper <code>find</code>/<code>filter</code>
+usano lo stesso tipo di criterio:</p>
+<ul>
+  <li>un <strong>oggetto</strong> corrisponde agli elementi che contengono tutti i suoi campi, anche annidati: <code>{"status":"OPEN"}</code>, <code>{"owner":{"cf":"X"}}</code>;</li>
+  <li>qualsiasi altro valore corrisponde agli elementi uguali: <code>"A1"</code>;</li>
+  <li>i valori semplici si confrontano come testo, quindi <code>"123"</code> corrisponde a <code>123</code>.</li>
+</ul>
+<p>Funzionano sia su liste sia su oggetti usati come mappe di record (<code>{"u1": {…}, "u2": {…}}</code>).</p>
+
+<h3 id="ordine">Ordine di esecuzione<a class="anchor" href="#ordine">#</a></h3>
+<p>Gli effetti vengono applicati <strong>prima</strong> di generare la risposta, in un'unica transazione: la risposta vede lo
+stato già aggiornato e ogni effetto vede quelli precedenti. Se uno fallisce, nessuno viene salvato.</p>
+
+<h2 id="esempio">Esempio: un carrello<a class="anchor" href="#esempio">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Mock</th><th>Effetto</th><th>Risposta</th></tr></thead><tbody><tr><td class="wrap"><code>POST /cart</code></td><td class="wrap"><code>push</code> · <code>cart.items</code> · <code>{{json body}}</code></td><td class="wrap"><code>{"count": {{length state.cart.items}}}</code></td></tr><tr><td class="wrap"><code>DELETE /cart/:sku</code></td><td class="wrap"><code>pull</code> · <code>cart.items</code> · <code>{"sku":"{{params.sku}}"}</code></td><td class="wrap"><code>{{json state.cart}}</code></td></tr><tr><td class="wrap"><code>GET /cart</code></td><td class="wrap">—</td><td class="wrap"><code>{"items": {{json state.cart.items}}, "total": {{sum state.cart.items 'price'}}}</code></td></tr></tbody></table></div>
+
+<h2 id="condizioni">Lo stato nelle condizioni<a class="anchor" href="#condizioni">#</a></h2>
+<p>Le condizioni con sorgente <code>state</code> fanno rispondere un mock solo in certi stati. Esempio: <code>GET /orders/:id</code>
+risponde dal mock solo se l'ordine è stato creato da Mokie, altrimenti va al backend reale.</p>
+<div class="codetitle">condizione</div><pre><code>state · orders.{{params.id}} · exists</code></pre>
+
+<nav class="pager"><a class="prev" href="arricchimento.html"><small>← Precedente</small>Arricchimento delle risposte</a><a class="next" href="test-data.html"><small>Successiva →</small>Test Data</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

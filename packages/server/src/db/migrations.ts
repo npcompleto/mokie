@@ -92,4 +92,24 @@ export const migrations: string[] = [
   );
   CREATE INDEX traffic_ts ON traffic(id DESC);
   `,
+  /* 2: test data */ `
+  CREATE TABLE datasets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    target TEXT NOT NULL,
+    format TEXT NOT NULL DEFAULT 'json',
+    data TEXT NOT NULL DEFAULT '{}',
+    columns TEXT NOT NULL DEFAULT '[]',
+    shape TEXT NOT NULL DEFAULT 'array',
+    key_column TEXT NOT NULL DEFAULT '',
+    collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
+    load_on_start INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  `,
+  /* 3: enrich mode */ `
+  ALTER TABLE mocks ADD COLUMN mode TEXT NOT NULL DEFAULT 'replace';
+  ALTER TABLE mocks ADD COLUMN enrich TEXT NOT NULL DEFAULT '{}';
+  `,
 ];

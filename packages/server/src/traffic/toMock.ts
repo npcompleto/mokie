@@ -70,6 +70,8 @@ export function trafficToMock(t: TrafficEntry): MockDraft {
       pathPattern: pattern,
       conditionMode: 'all',
       conditions: [],
+      mode: 'replace',
+      enrich: { bodyMode: 'merge', keepStatus: true, skipOnError: true },
       response: { status: t.status, headers, body, delayMs: 0 },
       effects: [],
       script: '',

@@ -4,6 +4,8 @@ import type {
   Collection,
   CollectionInput,
   Condition,
+  DatasetInput,
+  DatasetStatus,
   ExportBundle,
   FlowPage,
   FlowPageInput,
@@ -107,6 +109,14 @@ export const api = {
   saveSnapshot: (name: string) => call('POST', '/state/snapshots', { name }),
   restoreSnapshot: (id: number) => call('POST', `/state/snapshots/${id}/restore`),
   deleteSnapshot: (id: number) => call('DELETE', `/state/snapshots/${id}`),
+
+  datasets: () => call<DatasetStatus[]>('GET', '/datasets'),
+  createDataset: (d: DatasetInput) => call<DatasetStatus>('POST', '/datasets', d),
+  updateDataset: (id: number, d: DatasetInput) => call<DatasetStatus>('PUT', `/datasets/${id}`, d),
+  deleteDataset: (id: number) => call('DELETE', `/datasets/${id}`),
+  /** write the dataset into the state (restores it if mocks changed it) */
+  loadDataset: (id: number) => call<DatasetStatus>('POST', `/datasets/${id}/load`),
+  loadAllDatasets: () => call<{ loaded: number }>('POST', '/datasets/load-all'),
 
   flowPages: () => call<FlowPage[]>('GET', '/flow-pages'),
   createFlowPage: (p: FlowPageInput) => call<FlowPage>('POST', '/flow-pages', p),

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mokie · mock server per API con stato e flussi interattivi</title>
+<meta name="description" content="Mokie è un mock server per API HTTP con stato condiviso e persistente, proxy verso i backend reali, ispezione del traffico e flussi interattivi.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html" class="active">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+
+<section class="hero">
+  <div>
+    <h1>Mokie</h1>
+    <div class="jp">モキ</div>
+    <p class="lead">Un mock server per API HTTP che si mette tra la tua applicazione e il backend reale: risponde con i mock
+    dove servono e inoltra tutto il resto, senza modificarlo. Ha uno stato condiviso e persistente, mostra il traffico in
+    tempo reale e simula flussi interattivi come i pagamenti con redirect.</p>
+    <div class="cta-row">
+      <a class="button primary" href="installazione.html">Inizia in 2 minuti →</a>
+      <a class="button" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Codice su GitHub</a>
+    </div>
+  </div>
+  <div class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg></div>
+</section>
+
+<h2 id="cos-e">Cos'è<a class="anchor" href="#cos-e">#</a></h2>
+<p>Mokie funziona come <strong>reverse proxy</strong>. Punti la tua app (o i tuoi test) a Mokie invece che al backend; per ogni
+richiesta Mokie controlla se c'è un <strong>mock attivo</strong>:</p>
+<ul>
+  <li><strong>sì</strong> → risponde il mock, con una risposta fissa, generata da un template o da uno script, oppure con la risposta del backend <em>arricchita</em>;</li>
+  <li><strong>no</strong> → la richiesta va al backend configurato <strong>così com'è</strong> e la sua risposta torna al client invariata.</li>
+</ul>
+<p>Così puoi simulare solo quello che ti serve (un errore, un caso limite, un servizio non ancora pronto) e lasciare il resto
+dell'API reale. Tutto avviene su <strong>una sola porta</strong>: la UI di amministrazione è sotto <code>/_admin/</code>.</p>
+<div class="diagram"><svg viewBox="0 0 860 300" role="img" aria-label="Schema: i client chiamano Mokie, che risponde con un mock oppure inoltra al backend reale">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="arrow"/></marker></defs>
+<rect class="box" x="10" y="112" width="140" height="64" rx="10"/>
+<text x="80" y="140" text-anchor="middle" font-weight="650" font-size="15">App / test</text>
+<text x="80" y="160" text-anchor="middle" class="muted" font-size="12.5">client HTTP</text>
+<path class="line" d="M150 144 H232" marker-end="url(#ar)"/>
+<rect class="box accent" x="236" y="20" width="350" height="260" rx="14"/>
+<text x="258" y="50" font-weight="700" font-size="16">Mokie</text><text x="320" y="50" class="muted mono" font-size="13">:8080</text>
+<rect class="box" x="256" y="66" width="310" height="40" rx="8"/><text x="270" y="91" class="mono" font-size="13">/_admin/</text><text x="370" y="91" class="muted" font-size="13">UI e API di amministrazione</text>
+<rect class="box" x="256" y="114" width="310" height="40" rx="8"/><text x="270" y="139" class="mono" font-size="13">/__mokie/p/…</text><text x="390" y="139" class="muted" font-size="13">pagine dei flussi</text>
+<rect class="box" x="256" y="162" width="310" height="62" rx="8"/><text x="270" y="186" class="mono" font-size="13">tutto il resto</text><text x="390" y="186" class="muted" font-size="13">motore dei mock:</text>
+<text x="270" y="208" class="muted" font-size="12.5">mock attivo? → risposta del mock (o arricchita)</text>
+<rect class="box" x="256" y="232" width="310" height="34" rx="8"/><text x="270" y="254" class="muted" font-size="12.5">SQLite · mock, stato, dataset, sessioni, traffico</text>
+<path class="line" d="M566 193 H700" marker-end="url(#ar)"/>
+<text x="580" y="183" class="muted" font-size="12">nessun mock attivo</text>
+<rect class="box" x="704" y="160" width="146" height="66" rx="10"/>
+<text x="777" y="189" text-anchor="middle" font-weight="650" font-size="15">Backend reale</text>
+<text x="777" y="209" text-anchor="middle" class="muted" font-size="12.5">dev · staging · terzi</text>
+<rect class="box" x="704" y="56" width="146" height="66" rx="10"/>
+<text x="777" y="85" text-anchor="middle" font-weight="650" font-size="15">Browser</text>
+<text x="777" y="105" text-anchor="middle" class="muted" font-size="12.5">tu, nella UI</text>
+<path class="line dashed" d="M700 89 H570" marker-end="url(#ar)"/>
+</svg></div>
+
+<h2 id="perche">A cosa serve<a class="anchor" href="#perche">#</a></h2>
+<ul>
+  <li><strong>Riprodurre scenari difficili</strong>: errori 5xx, timeout, utenti in stati particolari, esiti di pagamento KO.</li>
+  <li><strong>Sviluppare il frontend prima del backend</strong>, o quando un servizio di terze parti non è disponibile in test.</li>
+  <li><strong>Test automatici stabili</strong>: dati di partenza ripristinabili, stato prevedibile, flussi senza interazione umana.</li>
+  <li><strong>Capire cosa succede</strong>: ogni richiesta è visibile, con header e body, e può diventare un mock con un clic.</li>
+</ul>
+
+<h2 id="funzionalita">Funzionalità<a class="anchor" href="#funzionalita">#</a></h2>
+<div class="cards"><a class="card" href="proxy.html"><h3><span class="ico">⇄</span>Proxy e backend</h3><p>Le richieste senza mock arrivano al backend reale esattamente come sono partite.</p></a><a class="card" href="traffico.html"><h3><span class="ico">≡</span>Traffico</h3><p>Tutte le richieste in tempo reale, con dettaglio, cURL e "Crea mock".</p></a><a class="card" href="mock.html"><h3><span class="ico">◎</span>Mock e condizioni</h3><p>Metodo, path e condizioni decidono quando un mock risponde al posto del backend.</p></a><a class="card" href="risposte.html"><h3><span class="ico">{}</span>Risposte e template</h3><p>Risposte dinamiche con template Handlebars: richiesta, stato, id, date, liste.</p></a><a class="card" href="arricchimento.html"><h3><span class="ico">+</span>Arricchimento delle risposte</h3><p>Il backend risponde, il mock aggiunge, modifica o rimuove campi e header.</p></a><a class="card" href="stato.html"><h3><span class="ico">◫</span>Stato condiviso ed effetti</h3><p>Un documento JSON persistente, condiviso tra tutti i mock e le pagine di flusso.</p></a><a class="card" href="test-data.html"><h3><span class="ico">▦</span>Test Data</h3><p>Dataset in JSON o tabella che inizializzano lo stato e si ripristinano con un clic.</p></a><a class="card" href="flussi.html"><h3><span class="ico">↪</span>Flussi interattivi</h3><p>Pagine con pulsanti di esito (OK / KO) che reindirizzano al client.</p></a><a class="card" href="script.html"><h3><span class="ico">JS</span>Script</h3><p>JavaScript per i casi complessi: logica, chiamate al backend, stato.</p></a></div>
+
+<h2 id="richiesta">Il percorso di una richiesta<a class="anchor" href="#richiesta">#</a></h2>
+<ol class="steps">
+  <li><strong>Path riservati.</strong> <code>/_admin/…</code> è l'amministrazione, <code>/__mokie/…</code> sono le pagine dei flussi: non arrivano mai ai backend.</li>
+  <li><strong>Ricerca del mock.</strong> I mock attivi sono valutati in ordine di priorità: vince il primo che corrisponde per metodo, path e condizioni.</li>
+  <li><strong>Risposta del mock.</strong> Se c'è uno script viene eseguito; poi si applicano gli effetti sullo stato e si genera la risposta dal template. In modalità <em>arricchisci</em> prima si chiama il backend e poi si modifica la sua risposta.</li>
+  <li><strong>Altrimenti, il backend.</strong> La richiesta viene inoltrata al backend scelto per host o prefisso di path, senza modifiche.</li>
+  <li><strong>Traffico.</strong> Richiesta e risposta vengono registrate e compaiono in tempo reale nella UI.</li>
+</ol>
+
+<h2 id="esempio">Un esempio completo: il pagamento con redirect<a class="anchor" href="#esempio">#</a></h2>
+<p>Il repository include <code>examples/payment-flow.json</code>. Importalo da <strong>Impostazioni → Importa</strong>, poi:</p>
+<pre><code><span class="c"># 1. il client crea un pagamento e passa l'URL a cui tornare</span>
+curl -s -X POST http://localhost:8080/payments \
+  -H 'content-type: application/json' \
+  -d '{"redirect_url": "https://shop.example.com/done", "orderId": "A1", "amount": 25}'
+
+{"orderId":"A1","status":"PENDING","paymentUrl":"http://localhost:8080/__mokie/p/wLRTYBxkKM67v1rQ"}</code></pre>
+<p>Apri <code>paymentUrl</code> nel browser: è una pagina servita da Mokie con un pulsante per ogni esito.</p>
+<figure class="narrow"><img src="img/pagina-flusso.png" alt="La pagina di esito: ogni pulsante applica i suoi effetti sullo stato e reindirizza al client." loading="lazy"><figcaption>La pagina di esito: ogni pulsante applica i suoi effetti sullo stato e reindirizza al client.</figcaption></figure>
+<p>Scegliendo <em>Fondi insufficienti</em> il browser torna a
+<code>https://shop.example.com/done?status=KO&amp;code=INSUFFICIENT_FUNDS&amp;orderId=A1</code>, e da quel momento
+<code>GET /payments/A1</code> risponde <code>{"status": "FAILED", "reason": "INSUFFICIENT_FUNDS"}</code>, perché la scelta è
+stata salvata nello stato condiviso. Il dettaglio è in <a href="flussi.html">Flussi interattivi</a>.</p>
+
+<h2 id="concetti">Concetti in breve<a class="anchor" href="#concetti">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Termine</th><th>Significato</th></tr></thead><tbody><tr><td><a href="proxy.html">Backend</a></td><td>Il server reale a cui vanno le richieste senza mock. Scelto per header <code>Host</code> o prefisso di path.</td></tr><tr><td><a href="mock.html">Mock</a></td><td>Metodo + path + condizioni → risposta. Sostituisce la risposta del backend o la arricchisce.</td></tr><tr><td><a href="mock.html#collection">Collection</a></td><td>Un gruppo di mock (e dataset) che si attiva e disattiva insieme: uno <em>scenario</em>.</td></tr><tr><td><a href="stato.html">Stato</a></td><td>Un documento JSON condiviso e persistente, letto e modificato da mock, script e pagine di flusso.</td></tr><tr><td><a href="stato.html#effetti">Effetto</a></td><td>Una modifica dichiarativa dello stato: <code>set</code>, <code>merge</code>, <code>push</code>, <code>pull</code>, …</td></tr><tr><td><a href="test-data.html">Dataset</a></td><td>Dati di partenza di una parte dello stato, ripristinabili in qualsiasi momento.</td></tr><tr><td><a href="flussi.html">Pagina di flusso</a></td><td>Una pagina web servita da Mokie con pulsanti di esito che reindirizzano al client.</td></tr></tbody></table></div>
+<figure><img src="img/traffico.png" alt="La pagina Traffico: richieste servite dai mock, dal backend (proxy) e dalle pagine di flusso." loading="lazy"><figcaption>La pagina Traffico: richieste servite dai mock, dal backend (proxy) e dalle pagine di flusso.</figcaption></figure>
+
+<nav class="pager"><a class="next" href="installazione.html"><small>Successiva →</small>Installazione e avvio</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

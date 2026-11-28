@@ -4,6 +4,7 @@ import { evalExpression } from './sandbox.ts';
 import { render, type TemplateContext } from './template.ts';
 import type { MokieRequest } from './types.ts';
 import { getIn, splitPath } from '../state/store.ts';
+import { itemMatches, itemsOf, parseCriteria } from './items.ts';
 
 // ---------------- path patterns ----------------
 
@@ -95,6 +96,12 @@ export function compare(actual: unknown, op: Condition['operator'], expected: st
       return exists && Number(actual) > Number(expected);
     case 'lt':
       return exists && Number(actual) < Number(expected);
+    case 'hasItem':
+    case 'notHasItem': {
+      const crit = parseCriteria(expected);
+      const has = itemsOf(actual).some((x) => itemMatches(x, crit));
+      return op === 'hasItem' ? has : !has;
+    }
   }
 }
 

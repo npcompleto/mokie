@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arricchimento delle risposte · Mokie</title>
+<meta name="description" content="Il backend risponde, il mock aggiunge, modifica o rimuove campi e header.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html" class="active">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Arricchimento delle risposte</h1><p class="lead">In modalità arricchisci il mock non sostituisce il backend: la richiesta va comunque al server reale e il mock modifica la sua risposta, aggiungendo, cambiando o togliendo campi e header.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#quando">Quando usarla</a></li><li><a href="#come">Come funziona</a></li><li><a href="#body">Il body: unisci o sostituisci</a></li><li><a href="#header-status">Header e status</a></li><li><a href="#errori">Errori del backend</a></li><li><a href="#dati-backend">Usare i dati del backend altrove</a></li></ul></nav>
+<h2 id="quando">Quando usarla<a class="anchor" href="#quando">#</a></h2>
+<ul>
+  <li>Il backend restituisce quasi tutto quello che ti serve, ma manca un campo nuovo non ancora sviluppato.</li>
+  <li>Vuoi forzare un valore (un flag, uno stato, una data) senza riscrivere tutta la risposta.</li>
+  <li>Vuoi togliere un campo per vedere come reagisce il client.</li>
+  <li>Vuoi aggiungere un header o cambiare lo status mantenendo i dati reali.</li>
+</ul>
+<figure><img src="img/mock-arricchisci.png" alt="Un mock in modalità arricchisci: aggiunge un oggetto promo calcolato dal prezzo del backend e rimuove il campo stock." loading="lazy"><figcaption>Un mock in modalità arricchisci: aggiunge un oggetto promo calcolato dal prezzo del backend e rimuove il campo stock.</figcaption></figure>
+
+<h2 id="come">Come funziona<a class="anchor" href="#come">#</a></h2>
+<ol class="steps">
+  <li>Il mock corrisponde alla richiesta (metodo, path, condizioni), come qualsiasi mock.</li>
+  <li>Mokie inoltra la richiesta al <a href="proxy.html">backend</a> e riceve la risposta.</li>
+  <li>Se c'è uno <a href="script.html">script</a> viene eseguito: vede la risposta in <code>backend</code> e può modificarla.</li>
+  <li>Si applicano gli <a href="stato.html#effetti">effetti</a>, che possono usare i dati del backend.</li>
+  <li>Il body del mock viene generato dal template e unito alla risposta del backend (o la sostituisce); si applicano gli header del mock.</li>
+</ol>
+<p>Si attiva nella tab <strong>Risposta</strong> con il selettore <em>Arricchisci la risposta del backend</em>.</p>
+
+<h2 id="body">Il body: unisci o sostituisci<a class="anchor" href="#body">#</a></h2>
+<h3>Unisci al JSON del backend (default)</h3>
+<p>Il body del mock è un JSON che viene fuso con quello del backend:</p>
+<ul>
+  <li>negli <strong>oggetti</strong> i campi vengono uniti uno per uno, anche in profondità;</li>
+  <li><strong>liste</strong> e valori singoli vengono <strong>sostituiti</strong>;</li>
+  <li>il valore <code>"$remove"</code> <strong>cancella</strong> il campo;</li>
+  <li>con il body vuoto la risposta del backend resta invariata (utile se cambi solo header o status).</li>
+</ul>
+<div class="table-wrap"><table><thead><tr><th>Risposta del backend</th><th>Body del mock</th><th>Risultato</th></tr></thead><tbody><tr>
+<td><pre><code>{"id": 42,
+ "name": "Zaino",
+ "price": 89.9,
+ "stock": 12,
+ "tags": ["outdoor"]}</code></pre></td>
+<td><pre><code>{"promo": {"active": true,
+  "price": {{mul backend.body.price 0.8}}},
+ "tags": ["sale"],
+ "stock": "$remove"}</code></pre></td>
+<td><pre><code>{"id": 42,
+ "name": "Zaino",
+ "price": 89.9,
+ "tags": ["sale"],
+ "promo": {"active": true,
+  "price": 71.92}}</code></pre></td>
+</tr></tbody></table></div>
+<h3>Sostituisci (template con backend.*)</h3>
+<p>Il body del mock diventa la risposta e usa i dati del backend dove serve, ad esempio per cambiare la forma dei dati:</p>
+<div class="codetitle">body</div><pre><code>{
+  "count": {{length backend.body.items}},
+  "data": {{json backend.body.items}},
+  "source": "{{backend.headers.x-served-by}}"
+}</code></pre>
+
+<h2 id="header-status">Header e status<a class="anchor" href="#header-status">#</a></h2>
+<ul>
+  <li>Gli header del mock vengono <strong>aggiunti o sovrascritti</strong>; un header con <strong>valore vuoto</strong> viene rimosso. Gli altri header del backend restano identici, comprese maiuscole/minuscole.</li>
+  <li>Lo <strong>status</strong> resta quello del backend; disattivando <em>Mantieni lo status del backend</em> si usa lo status del mock.</li>
+  <li>Se il backend risponde compresso, Mokie decomprime il body per modificarlo e lo restituisce non compresso (<code>Content-Encoding</code> viene tolto e <code>Content-Length</code> ricalcolato).</li>
+</ul>
+
+<h2 id="errori">Errori del backend<a class="anchor" href="#errori">#</a></h2>
+<p>Con <em>Non arricchire gli errori</em> attivo (default), se il backend risponde 4xx o 5xx la sua risposta passa
+<strong>invariata</strong> e gli effetti non vengono applicati; nel Traffico compare la nota
+<em>arricchimento saltato</em>. Disattivandolo, anche le risposte di errore vengono arricchite.</p>
+<p>Se il backend non è raggiungibile, o nessun backend corrisponde al path, Mokie risponde <strong>502</strong> con la
+spiegazione. Se il backend risponde con un body che non è JSON, in modalità <em>unisci</em> il body resta com'è (gli header
+del mock vengono comunque applicati) e nel Traffico compare una nota.</p>
+
+<h2 id="dati-backend">Usare i dati del backend altrove<a class="anchor" href="#dati-backend">#</a></h2>
+<p><code>backend.status</code>, <code>backend.headers</code> e <code>backend.body</code> sono disponibili anche negli effetti e
+negli script. Ad esempio un effetto può ricordare l'ultimo prodotto visto:</p>
+<div class="codetitle">effetto</div><pre><code>set · lastProduct.{{headers.personid}} · {{json backend.body}}</code></pre>
+<p>Uno script può modificare la risposta direttamente e non restituire nulla:</p>
+<div class="codetitle">script</div><pre><code>backend.body.items = backend.body.items.filter((i) =&gt; i.visible);
+backend.body.viewCount = state.incr('views.' + params.id);</code></pre>
+
+<nav class="pager"><a class="prev" href="risposte.html"><small>← Precedente</small>Risposte e template</a><a class="next" href="stato.html"><small>Successiva →</small>Stato condiviso ed effetti</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

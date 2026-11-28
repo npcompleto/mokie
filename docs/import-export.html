@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import, export e API · Mokie</title>
+<meta name="description" content="Mokie è un mock server per API HTTP con stato condiviso e persistente, proxy verso i backend reali, ispezione del traffico e flussi interattivi.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html" class="active">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Riferimento</div><h1>Import, export e API</h1><p class="lead">La configurazione si esporta in un file JSON da versionare in git, e tutto quello che fa la UI è disponibile tramite API REST.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#export">Export</a></li><li><a href="#import">Import</a></li><li><a href="#api">API di amministrazione</a></li><li><a href="#esempi-api">Esempi</a></li></ul></nav>
+<h2 id="export">Export<a class="anchor" href="#export">#</a></h2>
+<p>Da <strong>Impostazioni → Esporta</strong> si scarica un JSON con backend, collection, mock, pagine di flusso e dataset;
+con <em>includi lo stato</em> anche il documento di stato. Gli identificativi interni non vengono esportati: mock e dataset
+fanno riferimento alla collection per nome.</p>
+<div class="codetitle">mokie-export.json</div><pre><code>{
+  "version": 1,
+  "backends": [ { "name": "Shop API", "baseUrl": "http://localhost:3000", "matchType": "prefix", "matchValue": "/" } ],
+  "collections": [ { "key": "Pagamenti", "name": "Pagamenti", "enabled": true } ],
+  "mocks": [ { "collection": "Pagamenti", "name": "Crea pagamento", "method": "POST", "pathPattern": "/payments", … } ],
+  "flowPages": [ { "slug": "payment", "title": "Pagamento simulato", "ctas": [ … ] } ],
+  "datasets": [ { "name": "Pagamenti aperti", "target": "pagamenti", "format": "table", … } ],
+  "state": { … }
+}</code></pre>
+
+<h2 id="import">Import<a class="anchor" href="#import">#</a></h2>
+<p>Da <strong>Impostazioni → Importa</strong> o via API. Di default i contenuti vengono <strong>aggiunti</strong>: le collection
+con lo stesso nome vengono riusate, pagine di flusso (per slug) e dataset (per nome) esistenti vengono aggiornati. Con
+<em>sostituisci tutto</em> backend, collection, mock, pagine e dataset esistenti vengono prima eliminati. Se il file contiene
+<code>state</code>, lo stato viene sostituito.</p>
+<div class="callout tip"><b>Configurazione nel repository</b>
+<p>Un modo comodo di lavorare in team: tieni l'export nel repository del progetto e importalo all'avvio dei test, insieme a
+un ripristino dei dataset, per partire sempre dallo stesso punto.</p></div>
+<pre><code>curl -X POST 'http://localhost:8080/_admin/api/import?mode=replace' \
+  -H 'content-type: application/json' --data @mokie-export.json
+curl -X POST http://localhost:8080/_admin/api/datasets/load-all</code></pre>
+
+<h2 id="api">API di amministrazione<a class="anchor" href="#api">#</a></h2>
+<p>Tutte sotto <code>/_admin/api</code>, in JSON. Gli input sono validati: in caso di errore la risposta è 400 con il dettaglio
+dei campi.</p>
+<div class="table-wrap"><table><thead><tr><th>Metodo e path</th><th>Descrizione</th></tr></thead><tbody><tr><td class="wrap"><code>GET /health</code></td><td class="wrap">Stato del server e porta.</td></tr><tr><td class="wrap"><code>GET</code> · <code>PUT /settings</code></td><td class="wrap">Impostazioni.</td></tr><tr><td class="wrap"><code>GET</code> · <code>POST /backends</code>, <code>PUT</code> · <code>DELETE /backends/:id</code></td><td class="wrap">Backend.</td></tr><tr><td class="wrap"><code>GET</code> · <code>POST /collections</code>, <code>PUT</code> · <code>DELETE /collections/:id</code></td><td class="wrap">Collection. Attivare una collection carica i suoi dataset.</td></tr><tr><td class="wrap"><code>GET</code> · <code>POST /mocks</code>, <code>GET</code> · <code>PUT</code> · <code>DELETE /mocks/:id</code></td><td class="wrap">Mock.</td></tr><tr><td class="wrap"><code>PATCH /mocks/:id/enabled</code></td><td class="wrap">Attiva o disattiva: <code>{"enabled": false}</code>.</td></tr><tr><td class="wrap"><code>POST /mocks/:id/duplicate</code></td><td class="wrap">Duplica un mock.</td></tr><tr><td class="wrap"><code>POST /mocks/explain</code></td><td class="wrap">Valuta una richiesta <code>{method, url, headers, body}</code> senza effetti: quale mock risponderebbe e perché.</td></tr><tr><td class="wrap"><code>POST /mocks/call</code></td><td class="wrap">Esegue davvero una richiesta <code>{method, url, headers, body}</code> come un client.</td></tr><tr><td class="wrap"><code>GET</code> · <code>PUT</code> · <code>DELETE /state</code></td><td class="wrap">Stato intero: lettura, sostituzione, svuotamento.</td></tr><tr><td class="wrap"><code>PUT /state/key</code>, <code>DELETE /state/key?path=…</code></td><td class="wrap">Imposta <code>{path, value}</code> o cancella una chiave.</td></tr><tr><td class="wrap"><code>GET</code> · <code>POST /state/snapshots</code>, <code>POST /state/snapshots/:id/restore</code>, <code>DELETE /state/snapshots/:id</code></td><td class="wrap">Snapshot dello stato.</td></tr><tr><td class="wrap"><code>GET</code> · <code>POST /datasets</code>, <code>PUT</code> · <code>DELETE /datasets/:id</code></td><td class="wrap">Dataset, con indicatore <code>status</code>.</td></tr><tr><td class="wrap"><code>POST /datasets/:id/load</code>, <code>POST /datasets/load-all</code></td><td class="wrap">Carica / ripristina uno o tutti i dataset in uso.</td></tr><tr><td class="wrap"><code>GET</code> · <code>POST /flow-pages</code>, <code>PUT</code> · <code>DELETE /flow-pages/:id</code></td><td class="wrap">Pagine di flusso.</td></tr><tr><td class="wrap"><code>POST /flow-pages/:id/sessions</code></td><td class="wrap">Crea una sessione di test <code>{context}</code> e restituisce l'URL.</td></tr><tr><td class="wrap"><code>GET</code> · <code>DELETE /flow-sessions</code></td><td class="wrap">Sessioni recenti / cancellazione.</td></tr><tr><td class="wrap"><code>GET /traffic?q=&amp;source=&amp;limit=&amp;beforeId=</code></td><td class="wrap">Elenco del traffico, filtrabile e paginabile.</td></tr><tr><td class="wrap"><code>GET /traffic/:id</code>, <code>POST /traffic/:id/to-mock</code>, <code>DELETE /traffic</code></td><td class="wrap">Dettaglio, bozza di mock, svuotamento.</td></tr><tr><td class="wrap"><code>GET /events</code></td><td class="wrap">Eventi live (Server-Sent Events): <code>traffic</code>, <code>state</code>, <code>config</code>.</td></tr><tr><td class="wrap"><code>GET /export?state=1</code>, <code>POST /import?mode=replace</code></td><td class="wrap">Export e import.</td></tr></tbody></table></div>
+
+<h2 id="esempi-api">Esempi<a class="anchor" href="#esempi-api">#</a></h2>
+<h3>Creare un mock</h3>
+<pre><code>curl -X POST http://localhost:8080/_admin/api/mocks -H 'content-type: application/json' -d '{
+  "name": "Utente bloccato",
+  "method": "GET",
+  "pathPattern": "/users/:id",
+  "conditions": [{ "source": "param", "key": "id", "operator": "equals", "value": "13" }],
+  "response": { "status": 423, "headers": { "content-type": "application/json" }, "body": "{\"error\":\"LOCKED\"}" }
+}'</code></pre>
+<h3>Preparare lo stato prima di un test</h3>
+<pre><code>curl -X PUT http://localhost:8080/_admin/api/state/key -H 'content-type: application/json' \
+  -d '{"path": "users.13", "value": {"locked": true}}'</code></pre>
+<h3>Seguire il traffico da terminale</h3>
+<pre><code>curl -N http://localhost:8080/_admin/api/events</code></pre>
+
+<nav class="pager"><a class="prev" href="script.html"><small>← Precedente</small>Script</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

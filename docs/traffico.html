@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffico · Mokie</title>
+<meta name="description" content="Tutte le richieste in tempo reale, con dettaglio, cURL e &quot;Crea mock&quot;.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html" class="active">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Traffico</h1><p class="lead">Tutte le richieste che passano da Mokie, in tempo reale, con richiesta e risposta complete. Da ognuna si può creare un mock.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#lista">La lista</a></li><li><a href="#dettaglio">Il dettaglio di una richiesta</a></li><li><a href="#crea-mock">Crea un mock da una richiesta</a></li><li><a href="#conservazione">Quanto viene conservato</a></li></ul></nav>
+<figure><img src="img/traffico.png" alt="La lista si aggiorna da sola: ogni riga indica chi ha risposto (mock, proxy, flusso)." loading="lazy"><figcaption>La lista si aggiorna da sola: ogni riga indica chi ha risposto (mock, proxy, flusso).</figcaption></figure>
+
+<h2 id="lista">La lista<a class="anchor" href="#lista">#</a></h2>
+<p>La pagina riceve le nuove richieste in tempo reale (Server-Sent Events). Per ogni richiesta vedi ora, metodo, URL, status,
+sorgente e durata; accanto all'URL compare il nome del mock che ha risposto o una nota (ad esempio il pulsante scelto in una
+pagina di flusso).</p>
+<ul>
+  <li><strong>Filtro</strong> per testo su URL e metodo.</li>
+  <li><strong>Filtro per sorgente</strong>: Tutto, Mock, Proxy, Flussi, Errori.</li>
+  <li><strong>Pausa</strong> per fermare l'aggiornamento mentre analizzi una richiesta.</li>
+  <li><strong>Svuota</strong> per cancellare il log.</li>
+</ul>
+<div class="table-wrap"><table><thead><tr><th>Sorgente</th><th>Chi ha risposto</th></tr></thead><tbody><tr><td><code>mock</code></td><td>Un mock, in modalità sostituisci o arricchisci.</td></tr><tr><td><code>proxy</code></td><td>Il backend, senza mock (o un mock in modalità arricchisci che ha lasciato passare un errore).</td></tr><tr><td><code>flow</code></td><td>Una pagina di flusso: apertura della pagina o scelta di un pulsante.</td></tr><tr><td><code>fallback</code></td><td>Nessun mock e nessun backend: la risposta 404/502 configurata.</td></tr><tr><td><code>error</code></td><td>Un errore: backend irraggiungibile, script in errore, template non valido.</td></tr></tbody></table></div>
+
+<h2 id="dettaglio">Il dettaglio di una richiesta<a class="anchor" href="#dettaglio">#</a></h2>
+<p>Cliccando una riga si apre il dettaglio con header e body della richiesta e della risposta (i JSON sono formattati), il
+mock o backend che ha risposto e il comando <strong>cURL</strong> per ripetere la chiamata da terminale.</p>
+<figure><img src="img/traffico-dettaglio.png" alt="Dettaglio di una richiesta arricchita da un mock." loading="lazy"><figcaption>Dettaglio di una richiesta arricchita da un mock.</figcaption></figure>
+
+<h2 id="crea-mock">Crea un mock da una richiesta<a class="anchor" href="#crea-mock">#</a></h2>
+<p>Il pulsante <strong>Crea mock</strong> (nella riga o nel dettaglio) apre l'editor dei mock già compilato:</p>
+<ul>
+  <li><strong>metodo</strong> della richiesta;</li>
+  <li><strong>path</strong> con gli identificativi trasformati in parametri: <code>/orders/123</code> → <code>/orders/:orderId</code>, <code>/users/9f1c…-uuid/cards</code> → <code>/users/:userId/cards</code>;</li>
+  <li><strong>risposta</strong> reale del backend (status, header utili come <code>content-type</code>, body formattato);</li>
+  <li><strong>condizioni suggerite</strong>, da aggiungere con un clic: valori dei parametri del path, parametri di query, header rilevanti (<code>authorization</code>, <code>x-api-key</code>, <code>accept-language</code>, <code>x-scenario</code>, …) e campi del body JSON.</li>
+</ul>
+<p>È il modo più veloce per partire: registri una chiamata vera, la trasformi in mock e cambi solo quello che ti serve.</p>
+
+<h2 id="conservazione">Quanto viene conservato<a class="anchor" href="#conservazione">#</a></h2>
+<p>Da <strong>Impostazioni</strong>: il numero massimo di richieste conservate (default 5000; le più vecchie vengono
+eliminate) e la dimensione massima dei body salvati (default 256 KB, oltre viene troncato). I body binari non vengono
+salvati, ne viene indicata solo la dimensione.</p>
+<div class="callout "><p>Le chiamate all'amministrazione (<code>/_admin/…</code>) non compaiono nel Traffico.</p></div>
+
+<nav class="pager"><a class="prev" href="proxy.html"><small>← Precedente</small>Proxy e backend</a><a class="next" href="mock.html"><small>Successiva →</small>Mock e condizioni</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

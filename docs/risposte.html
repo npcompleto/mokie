@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risposte e template · Mokie</title>
+<meta name="description" content="Risposte dinamiche con template Handlebars: richiesta, stato, id, date, liste.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html" class="active">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Risposte e template</h1><p class="lead">La risposta di un mock è un template Handlebars: può usare i dati della richiesta, lo stato condiviso, id generati, date e funzioni per le liste.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#risposta">La risposta</a></li><li><a href="#contesto">Dati disponibili</a></li><li><a href="#helper">Helper</a></li><li><a href="#ricette">Ricette</a></li></ul></nav>
+<figure><img src="img/mock-risposta.png" alt="La tab Risposta: status, ritardo, header e body con template." loading="lazy"><figcaption>La tab Risposta: status, ritardo, header e body con template.</figcaption></figure>
+
+<h2 id="risposta">La risposta<a class="anchor" href="#risposta">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significato</th></tr></thead><tbody><tr><td>Status</td><td>Codice HTTP (100–599).</td></tr><tr><td>Ritardo (ms)</td><td>Attesa prima di rispondere: utile per simulare backend lenti e timeout.</td></tr><tr><td>Header</td><td>Nome e valore; i valori accettano template.</td></tr><tr><td>Body</td><td>Template Handlebars. Nessun escaping HTML: quello che scrivi è quello che esce.</td></tr></tbody></table></div>
+<div class="codetitle">body</div><pre><code>{
+  "id": "{{params.id}}",
+  "customer": "{{headers.x-customer}}",
+  "items": {{json body.items}},
+  "createdAt": "{{now 'iso'}}"
+}</code></pre>
+<div class="callout tip"><b>Graffe triple</b><p>In JSON capita di scrivere <code>{"a": {{x}}}</code>, che Handlebars leggerebbe come <code>{{{</code>.
+Mokie lo gestisce automaticamente: puoi scrivere JSON con template senza preoccuparti delle graffe.</p></div>
+
+<h2 id="contesto">Dati disponibili<a class="anchor" href="#contesto">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Variabile</th><th>Contenuto</th></tr></thead><tbody><tr><td><code>params</code></td><td>Parametri del path: <code>{{params.id}}</code>.</td></tr><tr><td><code>query</code></td><td>Parametri di query: <code>{{query.page}}</code>. Un parametro ripetuto è una lista.</td></tr><tr><td><code>headers</code></td><td>Header della richiesta, in minuscolo: <code>{{headers.authorization}}</code>.</td></tr><tr><td><code>cookies</code></td><td>Cookie: <code>{{cookies.session}}</code>.</td></tr><tr><td><code>body</code></td><td>Body: JSON e form già decodificati (<code>{{body.user.name}}</code>), altrimenti testo.</td></tr><tr><td><code>req</code></td><td>La richiesta completa: <code>req.method</code>, <code>req.path</code>, <code>req.url</code>, <code>req.baseUrl</code>, <code>req.rawBody</code>.</td></tr><tr><td><code>state</code></td><td>Lo <a href="stato.html">stato condiviso</a>, già aggiornato dagli effetti di questo mock.</td></tr><tr><td><code>vars</code></td><td>Valori impostati da uno <a href="script.html">script</a> per il template.</td></tr><tr><td><code>backend</code></td><td>Solo in modalità <a href="arricchimento.html">arricchisci</a>: <code>backend.status</code>, <code>backend.headers</code>, <code>backend.body</code>.</td></tr></tbody></table></div>
+
+<h2 id="helper">Helper<a class="anchor" href="#helper">#</a></h2>
+<h3 id="helper-dati">Dati e testo<a class="anchor" href="#helper-dati">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Helper</th><th>Esempio</th><th>Risultato</th></tr></thead><tbody><tr><td><code>json</code></td><td><code>{{json body}}</code>, <code>{{json state.cart 'pretty'}}</code></td><td>il valore serializzato in JSON</td></tr><tr><td><code>get</code></td><td><code>{{get state (concat 'orders.' params.id)}}</code></td><td>valore a un percorso calcolato</td></tr><tr><td><code>concat</code></td><td><code>{{concat 'A-' params.id}}</code></td><td><code>A-42</code></td></tr><tr><td><code>default</code></td><td><code>{{default query.page 1}}</code></td><td>il primo valore se presente, altrimenti il secondo</td></tr><tr><td><code>upper</code> / <code>lower</code></td><td><code>{{upper params.code}}</code></td><td>maiuscolo / minuscolo</td></tr><tr><td><code>length</code></td><td><code>{{length state.cart.items}}</code></td><td>lunghezza di lista, testo o oggetto</td></tr><tr><td><code>base64</code> / <code>urlencode</code></td><td><code>{{urlencode body.redirect}}</code></td><td>testo codificato</td></tr></tbody></table></div>
+<h3 id="helper-generati">Valori generati<a class="anchor" href="#helper-generati">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Helper</th><th>Esempio</th><th>Risultato</th></tr></thead><tbody><tr><td><code>uuid</code></td><td><code>{{uuid}}</code></td><td>un nuovo UUID ogni volta</td></tr><tr><td><code>id</code></td><td><code>{{id 'order'}}</code></td><td>un UUID <strong>stabile per tutta la richiesta</strong>: lo stesso negli effetti e nella risposta</td></tr><tr><td><code>now</code></td><td><code>{{now}}</code>, <code>{{now 'epoch'}}</code>, <code>'epochMs'</code>, <code>'date'</code></td><td>data ISO, secondi, millisecondi, <code>AAAA-MM-GG</code></td></tr><tr><td><code>randomInt</code></td><td><code>{{randomInt 1 100}}</code></td><td>intero casuale (estremi inclusi)</td></tr><tr><td><code>flowUrl</code></td><td><code>{{flowUrl 'payment' redirectUrl=body.redirect_url}}</code></td><td>URL di una nuova <a href="flussi.html">pagina di flusso</a></td></tr></tbody></table></div>
+<p>L'helper <code>id</code> serve quando crei una risorsa: l'effetto salva <code>orders.{{id 'o'}}</code> e la risposta
+restituisce lo stesso <code>{{id 'o'}}</code>.</p>
+<h3 id="helper-liste">Liste<a class="anchor" href="#helper-liste">#</a></h3>
+<p>Funzionano su liste e su oggetti usati come mappe di record. Un criterio può essere una coppia campo/valore oppure un JSON.</p>
+<div class="table-wrap"><table><thead><tr><th>Helper</th><th>Esempio</th><th>Risultato</th></tr></thead><tbody><tr><td><code>find</code></td><td><code>{{json (find state.users 'email' body.email)}}</code></td><td>il primo elemento che corrisponde (o <code>null</code>)</td></tr><tr><td><code>filter</code></td><td><code>{{json (filter state.orders '{"status":"OPEN"}')}}</code></td><td>tutti gli elementi che corrispondono (sempre una lista)</td></tr><tr><td><code>pluck</code></td><td><code>{{json (pluck state.orders 'id')}}</code></td><td>un campo di ogni elemento</td></tr><tr><td><code>sum</code></td><td><code>{{sum state.cart.items 'price'}}</code></td><td>somma di un campo</td></tr><tr><td><code>array</code> / <code>object</code></td><td><code>{{json (array)}}</code>, <code>{{json (object a=1 b=params.id)}}</code></td><td>una lista / un oggetto</td></tr></tbody></table></div>
+<h3 id="helper-logica">Logica e numeri<a class="anchor" href="#helper-logica">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Helper</th><th>Esempio</th></tr></thead><tbody><tr><td><code>eq</code> <code>ne</code> <code>gt</code> <code>lt</code></td><td><code>{{#if (eq query.mode 'full')}}…{{else}}…{{/if}}</code></td></tr><tr><td><code>and</code> <code>or</code> <code>not</code></td><td><code>{{#if (and body.amount (gt body.amount 100))}}…{{/if}}</code></td></tr><tr><td><code>add</code> <code>sub</code> <code>mul</code></td><td><code>{{mul body.price 0.8}}</code></td></tr><tr><td>blocchi Handlebars</td><td><code>{{#each state.items}}{{this.name}}{{/each}}</code>, <code>{{#with x}}…{{else}}…{{/with}}</code></td></tr></tbody></table></div>
+
+<h2 id="ricette">Ricette<a class="anchor" href="#ricette">#</a></h2>
+<h3>Restituire una lista, o <code>[]</code> se non c'è</h3>
+<pre><code>{{#with (get state (concat headers.personid '.payments'))}}{{json this}}{{else}}[]{{/with}}</code></pre>
+<h3>Risposta diversa in base a un dato</h3>
+<pre><code>{{#if (gt body.amount 1000)}}
+{"status": "REVIEW", "reason": "amount over limit"}
+{{else}}
+{"status": "APPROVED", "id": "{{id 'p'}}"}
+{{/if}}</code></pre>
+<h3>Paginazione finta</h3>
+<pre><code>{
+  "page": {{default query.page 1}},
+  "items": {{json state.products}},
+  "total": {{length state.products}}
+}</code></pre>
+
+<nav class="pager"><a class="prev" href="mock.html"><small>← Precedente</small>Mock e condizioni</a><a class="next" href="arricchimento.html"><small>Successiva →</small>Arricchimento delle risposte</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>

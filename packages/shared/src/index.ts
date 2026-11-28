@@ -12,6 +12,9 @@ export const OPERATORS = [
   'notExists',
   'gt',
   'lt',
+  /** the value is an array (or object of records) with an element matching the JSON criteria, e.g. {"titleid":"123"} */
+  'hasItem',
+  'notHasItem',
 ] as const;
 export type Operator = (typeof OPERATORS)[number];
 
@@ -33,12 +36,18 @@ export const ConditionSchema = z.object({
 });
 export type Condition = z.infer<typeof ConditionSchema>;
 
-export const EFFECT_OPS = ['set', 'merge', 'incr', 'push', 'remove'] as const;
-/** A declarative state mutation. `path` and `value` support Handlebars templates; `value` is parsed as JSON when possible. */
+export const EFFECT_OPS = ['set', 'merge', 'incr', 'push', 'remove', 'pull', 'update'] as const;
+/**
+ * A declarative state mutation. `path`, `value` and `match` support Handlebars templates; `value` is parsed as JSON when possible.
+ * - pull:   removes from the array at `path` every element matching `value` (criteria, e.g. {"titleid":"123"})
+ * - update: merges `value` into every element of the array at `path` matching `match`
+ */
 export const EffectSchema = z.object({
   op: z.enum(EFFECT_OPS),
   path: z.string(),
   value: z.string().default(''),
+  /** update only: criteria selecting the elements to change */
+  match: z.string().optional(),
 });
 export type Effect = z.infer<typeof EffectSchema>;
 
@@ -50,6 +59,22 @@ export const ResponseSpecSchema = z.object({
 });
 export type ResponseSpec = z.infer<typeof ResponseSpecSchema>;
 
+/**
+ * `enrich` mode: the request still goes to the backend and the mock changes its response.
+ * - bodyMode `merge`: the rendered mock body (JSON) is deep-merged into the backend's JSON body
+ *   (objects merged field by field, arrays and values replaced; a field set to "$remove" is deleted)
+ * - bodyMode `template`: the rendered mock body replaces the backend body (use {{backend.body…}} to keep parts of it)
+ * Mock headers are added/overwritten (an empty value removes the header). Templates see `backend.status/headers/body`.
+ */
+export const EnrichSpecSchema = z.object({
+  bodyMode: z.enum(['merge', 'template']).default('merge'),
+  /** keep the backend status (otherwise the mock status is used) */
+  keepStatus: z.boolean().default(true),
+  /** backend answered 4xx/5xx: return its response untouched, without effects */
+  skipOnError: z.boolean().default(true),
+});
+export type EnrichSpec = z.infer<typeof EnrichSpecSchema>;
+
 export const MockInputSchema = z.object({
   collectionId: z.number().int().nullable().default(null),
   name: z.string().min(1),
@@ -60,6 +85,9 @@ export const MockInputSchema = z.object({
   /** `all` = every condition must match (AND), `any` = at least one (OR) */
   conditionMode: z.enum(['all', 'any']).default('all'),
   conditions: z.array(ConditionSchema).default([]),
+  /** `replace`: the mock answers instead of the backend; `enrich`: the backend answers and the mock changes its response */
+  mode: z.enum(['replace', 'enrich']).default('replace'),
+  enrich: EnrichSpecSchema.default({}),
   response: ResponseSpecSchema.default({}),
   effects: z.array(EffectSchema).default([]),
   /** Optional JS script. When set it takes over response generation. */
@@ -120,6 +148,39 @@ export const FlowPageInputSchema = z.object({
 export type FlowPageInput = z.infer<typeof FlowPageInputSchema>;
 export type FlowPage = FlowPageInput & { id: number };
 
+export const DATASET_COLUMN_TYPES = ['string', 'number', 'boolean', 'json'] as const;
+export const DatasetColumnSchema = z.object({
+  name: z.string().min(1),
+  type: z.enum(DATASET_COLUMN_TYPES).default('string'),
+});
+export type DatasetColumn = z.infer<typeof DatasetColumnSchema>;
+
+/**
+ * Test data: the initial value of a part of the shared state.
+ * Loading a dataset writes its value to `state.<target>`; from then on mocks read and change it like any other state,
+ * and loading it again restores it.
+ * - format `json`: `data` is any JSON value, written as is
+ * - format `table`: `data` is an array of records with `columns`; `shape` decides what goes into the state:
+ *   `array` (the records), `byKey` (object keyed by `keyColumn`), `groupBy` (object of arrays grouped by `keyColumn`)
+ */
+export const DatasetInputSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().default(''),
+  target: z.string().min(1, 'indica il percorso nello stato'),
+  format: z.enum(['json', 'table']).default('json'),
+  data: z.unknown().default({}),
+  columns: z.array(DatasetColumnSchema).default([]),
+  shape: z.enum(['array', 'byKey', 'groupBy']).default('array'),
+  keyColumn: z.string().default(''),
+  collectionId: z.number().int().nullable().default(null),
+  /** load at server start (otherwise the state persisted from the previous run is kept) */
+  loadOnStart: z.boolean().default(false),
+});
+export type DatasetInput = z.infer<typeof DatasetInputSchema>;
+export type Dataset = DatasetInput & { id: number; updatedAt: string };
+/** dataset with its comparison against the current state */
+export type DatasetStatus = Dataset & { status: 'loaded' | 'modified' | 'notLoaded' };
+
 export type FlowSession = {
   token: string;
   pageSlug: string;
@@ -164,6 +225,9 @@ export const ExportBundleSchema = z.object({
   collections: z.array(CollectionInputSchema.extend({ key: z.string() })).default([]),
   mocks: z.array(MockInputSchema.omit({ collectionId: true }).extend({ collection: z.string().nullable().default(null) })).default([]),
   flowPages: z.array(FlowPageInputSchema).default([]),
+  datasets: z.array(DatasetInputSchema.omit({ collectionId: true }).extend({ collection: z.string().nullable().default(null) })).default([]),
   state: z.record(z.unknown()).optional(),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
+
+export { coerceCell, datasetValue } from './datasets.ts';

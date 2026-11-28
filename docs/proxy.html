@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proxy e backend · Mokie</title>
+<meta name="description" content="Le richieste senza mock arrivano al backend reale esattamente come sono partite.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 22 Q50 12 94 22 L92 31 Q50 23 8 31 Z" fill="#E03131"/><g fill="currentColor"><rect x="16" y="40" width="68" height="8" rx="2"/><rect x="46" y="28" width="8" height="12"/><rect x="24" y="28" width="10" height="62" rx="2"/><rect x="66" y="28" width="10" height="62" rx="2"/></g><path d="M34 48 L50 70 L66 48" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/></svg><b>Mokie</b><span>モキ</span></a>
+  <div class="spacer"></div>
+  <a class="gh" href="https://github.com/npcompleto/mokie"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+</header>
+<div class="layout">
+<aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html" class="active">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
+<main>
+<article class="content">
+<div class="eyebrow">Funzionalità</div><h1>Proxy e backend</h1><p class="lead">Ogni richiesta senza un mock attivo va al backend reale e torna indietro senza modifiche: header, path, query e body restano identici byte per byte.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#backend">I backend</a></li><li><a href="#scelta">Come viene scelto il backend</a></li><li><a href="#fedelta">Cosa viene inoltrato, esattamente</a></li><li><a href="#errori">Errori e timeout</a></li><li><a href="#log">Nel Traffico</a></li></ul></nav>
+<h2 id="backend">I backend<a class="anchor" href="#backend">#</a></h2>
+<p>Un backend è un server reale verso cui inoltrare le richieste. Se ne possono configurare più di uno, ad esempio il
+backend principale e un servizio esterno su un altro prefisso.</p>
+<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significato</th></tr></thead><tbody><tr><td><strong>URL base</strong></td><td>Es. <code>https://api.staging.example.com</code> o <code>http://localhost:3000/v2</code>. Il path della richiesta viene aggiunto in coda.</td></tr><tr><td><strong>Corrispondenza</strong></td><td><em>Prefisso di path</em> (<code>/</code> = tutto, <code>/payments</code>, …) oppure <em>Host</em> (valore dell'header <code>Host</code>, es. <code>payments.local:8080</code>).</td></tr><tr><td><strong>Rimuovi prefisso</strong></td><td>Con prefisso <code>/api</code>, <code>/api/users</code> diventa <code>/users</code> verso il backend.</td></tr><tr><td><strong>Priorità</strong></td><td>A parità di corrispondenza vince il backend con priorità più alta.</td></tr><tr><td><strong>Header aggiuntivi</strong></td><td>Aggiunti o sovrascritti su ogni richiesta inoltrata, es. un token di servizio.</td></tr><tr><td><strong>Attivo</strong></td><td>Un backend disattivato viene ignorato.</td></tr></tbody></table></div>
+<figure><img src="img/backend.png" alt="La pagina Backend." loading="lazy"><figcaption>La pagina Backend.</figcaption></figure>
+
+<h2 id="scelta">Come viene scelto il backend<a class="anchor" href="#scelta">#</a></h2>
+<ol>
+  <li>Prima i backend con corrispondenza per <strong>Host</strong>: l'header <code>Host</code> della richiesta (con o senza porta) deve coincidere.</li>
+  <li>Poi quelli per <strong>prefisso</strong>: vince il prefisso più lungo che corrisponde al path (<code>/api/payments</code> batte <code>/api</code>, che batte <code>/</code>).</li>
+  <li>Se nessun backend corrisponde, Mokie risponde <strong>404</strong> o <strong>502</strong> (da Impostazioni) con un JSON che spiega cosa è successo.</li>
+</ol>
+<div class="table-wrap"><table><thead><tr><th>Backend</th><th>Corrispondenza</th><th>Richiesta</th><th>Inoltrata a</th></tr></thead><tbody><tr><td><code>http://localhost:3000</code></td><td>prefisso <code>/</code></td><td><code>GET /orders/7</code></td><td><code>http://localhost:3000/orders/7</code></td></tr><tr><td><code>https://pay.example.com</code></td><td>prefisso <code>/payments</code>, rimuovi prefisso</td><td><code>POST /payments/charge</code></td><td><code>https://pay.example.com/charge</code></td></tr><tr><td><code>http://auth.internal</code></td><td>host <code>auth.local</code></td><td><code>GET /me</code> con <code>Host: auth.local</code></td><td><code>http://auth.internal/me</code></td></tr></tbody></table></div>
+<div class="callout tip"><b>Più servizi, un solo Mokie</b>
+<p>Per simulare più servizi con lo stesso Mokie puoi usare i prefissi oppure dare a ogni servizio un nome host diverso
+(es. voci in <code>/etc/hosts</code> che puntano tutte a Mokie) e usare la corrispondenza per Host.</p></div>
+
+<h2 id="fedelta">Cosa viene inoltrato, esattamente<a class="anchor" href="#fedelta">#</a></h2>
+<p>Il proxy è pensato per essere <strong>trasparente</strong>: un client non deve accorgersi di passare da Mokie. Questi
+aspetti sono verificati da una suite di test dedicata che lavora sui byte grezzi della connessione.</p>
+<h3>Restano identici</h3>
+<ul>
+  <li><strong>Metodo, path e query string</strong>, carattere per carattere: niente normalizzazione di <code>..</code> o <code>//</code>, nessuna ricodifica (<code>%2f</code> resta <code>%2f</code>, <code>+</code> resta <code>+</code>), maiuscole e parametri ripetuti mantenuti.</li>
+  <li><strong>Header</strong> della richiesta e della risposta: nomi con le loro maiuscole/minuscole, ordine, header ripetuti tenuti separati (es. più <code>Set-Cookie</code>).</li>
+  <li><strong>Body</strong> byte per byte, in entrambe le direzioni: JSON con la sua formattazione, form, multipart, binari. Un body compresso (gzip, br, deflate) passa compresso.</li>
+  <li><strong>Riga di stato</strong> del backend, compresa la frase (es. <code>422 Custom Reason</code>).</li>
+  <li>Mokie non aggiunge header propri alla risposta (niente <code>Date</code>, <code>X-Powered-By</code>, …).</li>
+</ul>
+<h3>Le uniche modifiche</h3>
+<ul>
+  <li><code>Host</code> viene impostato all'host del backend (serve per virtual host e TLS); il nome dell'header resta scritto come lo ha scritto il client.</li>
+  <li>Vengono aggiunti <code>X-Forwarded-For</code>, <code>X-Forwarded-Host</code> e <code>X-Forwarded-Proto</code>. Una catena <code>X-Forwarded-For</code> esistente viene allungata.</li>
+  <li>Gli header che valgono per una singola connessione (<code>Connection</code>, <code>Keep-Alive</code>, <code>Transfer-Encoding</code>, …) non vengono inoltrati.</li>
+  <li>Un body inviato a pezzi (chunked) arriva al backend tutto insieme con <code>Content-Length</code>; il contenuto è identico.</li>
+  <li>Gli <em>header aggiuntivi</em> configurati sul backend, se presenti.</li>
+</ul>
+
+<h2 id="errori">Errori e timeout<a class="anchor" href="#errori">#</a></h2>
+<p>Se il backend non è raggiungibile o non risponde entro 60 secondi, Mokie risponde <strong>502</strong> con un JSON che indica
+backend ed errore. La richiesta compare nel Traffico con sorgente <em>error</em>.</p>
+
+<h2 id="log">Nel Traffico<a class="anchor" href="#log">#</a></h2>
+<p>Le richieste inoltrate compaiono con sorgente <em>proxy</em>. Il body salvato nel log è decompresso, così è leggibile anche
+quando il backend risponde in gzip o brotli; al client arriva comunque compresso, come lo ha mandato il backend.</p>
+
+<nav class="pager"><a class="prev" href="installazione.html"><small>← Precedente</small>Installazione e avvio</a><a class="next" href="traffico.html"><small>Successiva →</small>Traffico</a></nav>
+<footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>
+</article>
+</main>
+</div>
+</body>
+</html>
