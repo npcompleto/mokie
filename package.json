@@ -10,7 +10,8 @@
     "build": "npm run build -w @mokie/ui",
     "start": "npm run start -w @mokie/server",
     "test": "npm test -w @mokie/server",
-    "typecheck": "tsc -p packages/server --noEmit && tsc -p packages/ui --noEmit"
+    "typecheck": "tsc -p packages/server --noEmit && tsc -p packages/ui --noEmit",
+    "test:coverage": "npm run test:coverage -w @mokie/server"
   },
   "devDependencies": {
     "concurrently": "^9.0.0",

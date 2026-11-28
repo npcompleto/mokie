@@ -170,6 +170,13 @@ describe('enrich mode', () => {
     expect((await api('GET', '/traffic?limit=1'))[0].note).toMatch(/non JSON/);
   });
 
+  it('a mock body that is not valid JSON is an error in merge mode', async () => {
+    await enrichMock({ pathPattern: '/badjson', response: { status: 200, headers: {}, body: '{"a": {{backend.body.untouched}}' } });
+    const r = await get('/badjson');
+    expect(r.status).toBe(500);
+    expect(r.json().mokieError).toMatch(/non è JSON valido/);
+  });
+
   it('effects and scripts see the backend response', async () => {
     await enrichMock({
       pathPattern: '/scripted',
