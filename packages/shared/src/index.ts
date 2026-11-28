@@ -53,7 +53,7 @@ export type Effect = z.infer<typeof EffectSchema>;
 
 export const ResponseSpecSchema = z.object({
   status: z.number().int().min(100).max(599).default(200),
-  headers: z.record(z.string()).default({ 'content-type': 'application/json' }),
+  headers: z.record(z.string(), z.string()).default({ 'content-type': 'application/json' }),
   body: z.string().default(''),
   delayMs: z.number().int().min(0).default(0),
 });
@@ -87,8 +87,8 @@ export const MockInputSchema = z.object({
   conditions: z.array(ConditionSchema).default([]),
   /** `replace`: the mock answers instead of the backend; `enrich`: the backend answers and the mock changes its response */
   mode: z.enum(['replace', 'enrich']).default('replace'),
-  enrich: EnrichSpecSchema.default({}),
-  response: ResponseSpecSchema.default({}),
+  enrich: EnrichSpecSchema.prefault({}),
+  response: ResponseSpecSchema.prefault({}),
   effects: z.array(EffectSchema).default([]),
   /** Optional JS script. When set it takes over response generation. */
   script: z.string().default(''),
@@ -114,7 +114,7 @@ export const BackendInputSchema = z.object({
   stripPrefix: z.boolean().default(false),
   enabled: z.boolean().default(true),
   priority: z.number().int().default(0),
-  headersOverride: z.record(z.string()).default({}),
+  headersOverride: z.record(z.string(), z.string()).default({}),
 });
 export type BackendInput = z.infer<typeof BackendInputSchema>;
 export type Backend = BackendInput & { id: number };
@@ -126,7 +126,7 @@ export const CtaSchema = z.object({
   color: z.enum(['green', 'red', 'orange', 'gray', 'blue']).default('blue'),
   outcome: z.string().default(''),
   /** query params appended to the redirect url; values are templates (`{{ctx.orderId}}`) */
-  redirectParams: z.record(z.string()).default({}),
+  redirectParams: z.record(z.string(), z.string()).default({}),
   effects: z.array(EffectSchema).default([]),
   delayMs: z.number().int().min(0).default(0),
 });
@@ -217,6 +217,8 @@ export type Settings = {
   maxBodyBytes: number;
   /** what to do when no mock matches and no backend matches */
   noBackendFallback: 'notFound' | 'badGateway';
+  /** headers whose values are masked in the traffic log (lower-case names); requests are forwarded unchanged */
+  maskHeaders: string[];
 };
 
 export const ExportBundleSchema = z.object({
@@ -226,7 +228,7 @@ export const ExportBundleSchema = z.object({
   mocks: z.array(MockInputSchema.omit({ collectionId: true }).extend({ collection: z.string().nullable().default(null) })).default([]),
   flowPages: z.array(FlowPageInputSchema).default([]),
   datasets: z.array(DatasetInputSchema.omit({ collectionId: true }).extend({ collection: z.string().nullable().default(null) })).default([]),
-  state: z.record(z.unknown()).optional(),
+  state: z.record(z.string(), z.unknown()).optional(),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
 

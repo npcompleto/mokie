@@ -39,6 +39,11 @@ La stessa porta riceve le chiamate dei tuoi client.</p>
 <pre><code>docker compose up --build</code></pre>
 <p>Il <code>docker-compose.yml</code> espone la porta <code>8080</code> e salva il database nel volume <code>mokie-data</code>,
 così mock e stato sopravvivono ai riavvii del container.</p>
+<p>L'immagine gira come utente non root (UID 1000, gruppo 0) ed è compatibile con OpenShift, che assegna un UID arbitrario
+sempre con GID 0. Dentro il container Mokie ascolta su <code>0.0.0.0</code>.</p>
+<p>Le immagini pronte sono pubblicate su <code>ghcr.io/npcompleto/mokie</code> (tag <code>main</code>, <code>X.Y.Z</code> per i
+rilasci, <code>sha-…</code> per ogni commit). Ogni immagine viene analizzata con <a href="https://trivy.dev">Trivy</a> prima
+della pubblicazione e contiene solo il server, le dipendenze di runtime e la UI compilata.</p>
 
 <h2 id="sviluppo">In sviluppo<a class="anchor" href="#sviluppo">#</a></h2>
 <pre><code>npm run dev</code></pre>
@@ -49,9 +54,10 @@ npm run typecheck</code></pre>
 
 <h2 id="configurazione">Configurazione<a class="anchor" href="#configurazione">#</a></h2>
 <p>Si configura con variabili d'ambiente; tutto il resto si imposta dalla UI.</p>
-<div class="table-wrap"><table><thead><tr><th>Variabile</th><th>Default</th><th>Significato</th></tr></thead><tbody><tr><td><code>MOKIE_PORT</code></td><td><code>8080</code></td><td>L'unica porta: a questa puntano i client, la UI è su <code>/_admin/</code>.</td></tr><tr><td><code>MOKIE_HOST</code></td><td><code>0.0.0.0</code></td><td>Interfaccia di ascolto. Usa <code>127.0.0.1</code> per accettare solo connessioni locali.</td></tr><tr><td><code>MOKIE_DB_PATH</code></td><td><code>data/mokie.db</code></td><td>File SQLite con mock, stato, dataset, sessioni e traffico.</td></tr><tr><td><code>MOKIE_PUBLIC_URL</code></td><td>—</td><td>Base degli URL delle pagine di flusso, es. <code>https://mokie.test.example.com</code>. Se vuota viene ricavata dall'header <code>Host</code> della richiesta.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Variabile</th><th>Default</th><th>Significato</th></tr></thead><tbody><tr><td><code>MOKIE_PORT</code></td><td><code>8080</code></td><td>La porta a cui puntano i client. Ospita anche la UI su <code>/_admin/</code>, se non è impostata <code>MOKIE_ADMIN_PORT</code>.</td></tr><tr><td><code>MOKIE_HOST</code></td><td><code>localhost</code></td><td>Interfaccia di ascolto: per default solo loopback (IPv4 e IPv6). Usa <code>0.0.0.0</code> per accettare connessioni da altre macchine; l'immagine Docker lo fa già.</td></tr><tr><td><code>MOKIE_DB_PATH</code></td><td><code>data/mokie.db</code></td><td>File SQLite con mock, stato, dataset, sessioni e traffico.</td></tr><tr><td><code>MOKIE_PUBLIC_URL</code></td><td>—</td><td>Base degli URL delle pagine di flusso, es. <code>https://mokie.test.example.com</code>. Se vuota viene ricavata dall'header <code>Host</code> della richiesta.</td></tr><tr><td><code>MOKIE_ADMIN_PORT</code></td><td>—</td><td>Porta separata per la UI e le API di amministrazione. Vedi <a href="#porta-admin">Porta di amministrazione separata</a>.</td></tr><tr><td><code>MOKIE_ADMIN_HOST</code></td><td><code>127.0.0.1</code></td><td>Interfaccia della porta di amministrazione (solo con <code>MOKIE_ADMIN_PORT</code>).</td></tr><tr><td><code>MOKIE_ADMIN_ALLOWED_HOSTS</code></td><td>—</td><td>Nomi host con cui si può aprire l'amministrazione, oltre a loopback, indirizzi IP e host dell'URL pubblico. Vedi <a href="#host-ammessi">Host ammessi</a>.</td></tr></tbody></table></div>
 <p>Da <strong>Impostazioni</strong> nella UI si regolano anche il numero di richieste conservate nel traffico, la dimensione
-massima dei body salvati e cosa rispondere quando né un mock né un backend corrispondono (404 o 502).</p>
+massima dei body salvati, gli <a href="traffico.html#header-mascherati">header mascherati</a> nel log e cosa rispondere
+quando né un mock né un backend corrispondono (404 o 502).</p>
 <figure><img src="img/impostazioni.png" alt="Impostazioni: URL pubblico, conservazione del traffico, fallback, import ed export." loading="lazy"><figcaption>Impostazioni: URL pubblico, conservazione del traffico, fallback, import ed export.</figcaption></figure>
 
 <h2 id="primi-passi">Primi passi<a class="anchor" href="#primi-passi">#</a></h2>
@@ -63,7 +69,7 @@ massima dei body salvati e cosa rispondere quando né un mock né un backend cor
 </ol>
 
 <h2 id="path-riservati">Path riservati<a class="anchor" href="#path-riservati">#</a></h2>
-<div class="table-wrap"><table><thead><tr><th>Path</th><th>Uso</th></tr></thead><tbody><tr><td><code>/_admin/</code></td><td>UI di amministrazione (<code>/_admin</code> reindirizza qui).</td></tr><tr><td><code>/_admin/api/…</code></td><td>API REST di amministrazione ed eventi live. Vedi <a href="import-export.html#api">API</a>.</td></tr><tr><td><code>/__mokie/p/…</code></td><td>Pagine dei <a href="flussi.html">flussi interattivi</a>.</td></tr><tr><td>tutto il resto</td><td>Le tue API: mock oppure inoltro al backend. Anche <code>/api/…</code> appartiene alle tue API.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Path</th><th>Uso</th></tr></thead><tbody><tr><td><code>/_admin/</code></td><td>UI di amministrazione (<code>/_admin</code> reindirizza qui). Con <code>MOKIE_ADMIN_PORT</code> qui risponde 404 e la UI è sulla <a href="#porta-admin">porta di amministrazione</a>.</td></tr><tr><td><code>/_admin/api/…</code></td><td>API REST di amministrazione ed eventi live. Vedi <a href="import-export.html#api">API</a>.</td></tr><tr><td><code>/__mokie/p/…</code></td><td>Pagine dei <a href="flussi.html">flussi interattivi</a>.</td></tr><tr><td>tutto il resto</td><td>Le tue API: mock oppure inoltro al backend. Anche <code>/api/…</code> appartiene alle tue API.</td></tr></tbody></table></div>
 
 <h2 id="dati">Dove sono i dati<a class="anchor" href="#dati">#</a></h2>
 <p>Tutto è in un file SQLite (<code>MOKIE_DB_PATH</code>). Per un backup basta copiarlo a server fermo; per condividere la
@@ -72,8 +78,69 @@ configurazione con il team è più comodo l'<a href="import-export.html">export 
 <h2 id="sicurezza">Sicurezza<a class="anchor" href="#sicurezza">#</a></h2>
 <div class="callout warn"><b>Mokie è uno strumento di sviluppo e test.</b>
 <p>La UI e le API di amministrazione non hanno autenticazione e gli script dei mock girano in <code>node:vm</code> con un
-timeout, che <strong>non</strong> è una sandbox di sicurezza. Usa Mokie in locale o in ambienti di test raggiungibili solo da
-persone fidate; non esporlo su Internet.</p></div>
+timeout, che <strong>non</strong> è una sandbox di sicurezza: chi può usare l'amministrazione può eseguire codice sul
+server. Usa Mokie in locale o in ambienti di test raggiungibili solo da persone fidate; non esporlo su Internet.</p></div>
+<p>Mokie applica comunque alcune protezioni di base:</p>
+<ul>
+  <li>fuori da un container ascolta solo su <strong>loopback</strong> (<code>MOKIE_HOST=localhost</code>), quindi non è raggiungibile dagli altri dispositivi della rete;</li>
+  <li>l'amministrazione risponde solo agli <a href="#host-ammessi">host ammessi</a> e rifiuta le modifiche che arrivano da altri siti;</li>
+  <li>le risposte dell'amministrazione hanno header di sicurezza: <code>Content-Security-Policy</code> (solo risorse della stessa origine, nessun iframe), <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Cross-Origin-Resource-Policy</code> e <code>Cross-Origin-Opener-Policy</code>;</li>
+  <li>nei percorsi dello stato i segmenti <code>__proto__</code>, <code>constructor</code> e <code>prototype</code> sono <a href="stato.html#percorsi">riservati</a>.</li>
+</ul>
+<p>Per installarlo su un server o un cluster condiviso metti l'amministrazione dietro un proxy di autenticazione, su una
+<a href="#porta-admin">porta separata</a>.</p>
+
+<h3 id="host-ammessi">Host ammessi<a class="anchor" href="#host-ammessi">#</a></h3>
+<p>Senza questo controllo un sito malevolo aperto nel browser potrebbe, con il <em>DNS rebinding</em>, far puntare un
+proprio nome a <code>127.0.0.1</code> e usare l'amministrazione del Mokie locale. Per questo le richieste a <code>/_admin/</code>
+vengono accettate solo se l'header <code>Host</code> è:</p>
+<ul>
+  <li><code>localhost</code> o un suo sottodominio (<code>*.localhost</code>);</li>
+  <li>un indirizzo IP, es. <code>127.0.0.1</code>, <code>[::1]</code>, <code>192.168.1.20</code> (un sito esterno non può far inviare al browser un IP come host);</li>
+  <li>l'host di <code>MOKIE_PUBLIC_URL</code> o dell'URL pubblico impostato in <strong>Impostazioni</strong>;</li>
+  <li>uno dei nomi in <code>MOKIE_ADMIN_ALLOWED_HOSTS</code>, separati da virgola o spazio. Un nome che inizia con un punto vale anche per i sottodomini (<code>.apps.example.com</code>); <code>*</code> disattiva il controllo.</li>
+</ul>
+<p>Le richieste che modificano dati (<code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>) inviate da un
+browser devono avere anche un header <code>Origin</code> ammesso con le stesse regole; quelle senza <code>Origin</code>
+(curl, script di CI) passano. Le richieste rifiutate ricevono <strong>403</strong> con l'indicazione di cosa configurare.</p>
+<pre><code><span class="c"># Mokie su un server raggiunto come http://mokie-dev:8080</span>
+MOKIE_HOST=0.0.0.0 MOKIE_ADMIN_ALLOWED_HOSTS=mokie-dev npm start</code></pre>
+
+<h3 id="porta-admin">Porta di amministrazione separata<a class="anchor" href="#porta-admin">#</a></h3>
+<p>Con una sola porta un proxy di autenticazione si può aggirare: chiunque raggiunga la porta dei mock (un altro pod del
+cluster, un <code>port-forward</code>) raggiunge anche <code>/_admin/</code>. Con <code>MOKIE_ADMIN_PORT</code> l'amministrazione
+viene servita da una porta a parte, per default solo su loopback:</p>
+<pre><code>MOKIE_ADMIN_PORT=9090 npm start
+<span class="c">#   Proxy / mock  → http://localhost:8080          (/_admin/ qui risponde 404)</span>
+<span class="c">#   Admin UI      → http://127.0.0.1:9090/_admin/</span></code></pre>
+<div class="table-wrap"><table><thead><tr><th></th><th>Porta dei mock</th><th>Porta di amministrazione</th></tr></thead><tbody><tr><td><code>/_admin/…</code></td><td>404, mai inoltrato ai backend</td><td>UI, API ed eventi live</td></tr><tr><td><code>/__mokie/…</code></td><td>pagine di flusso e <code>/__mokie/health</code></td><td>404</td></tr><tr><td><code>/</code></td><td>mock o backend</td><td>reindirizza a <code>/_admin/</code></td></tr><tr><td>altri path</td><td>mock o backend</td><td>404, mai inoltrato</td></tr></tbody></table></div>
+<p>Il prefisso <code>/_admin/</code> resta lo stesso, quindi il proxy inoltra i path così come sono. Gli URL generati
+dall'amministrazione (sessioni di prova dei flussi, pulsante <em>Chiama</em>) usano la porta dei mock al posto di quella di
+amministrazione; <code>MOKIE_PUBLIC_URL</code>, se impostata, ha la precedenza.</p>
+
+<h3 id="openshift">Esempio: OpenShift con oauth-proxy<a class="anchor" href="#openshift">#</a></h3>
+<p>Mokie e un <a href="https://github.com/openshift/oauth-proxy">oauth-proxy</a> stanno nello stesso pod: il Service espone
+solo la porta dei mock e quella del proxy, la porta di amministrazione resta su loopback. Usa <strong>un hostname dedicato</strong>
+per l'amministrazione e non una route <code>/_admin</code> sullo stesso host dei mock: le risposte dei mock e dei backend
+sono contenuti arbitrari e, sulla stessa origine, potrebbero usare la sessione dell'amministrazione.</p>
+<div class="codetitle">deployment.yaml (estratto)</div><pre><code>containers:
+  - name: mokie
+    env:
+      - { name: MOKIE_ADMIN_PORT, value: "9090" }               # MOKIE_ADMIN_HOST resta 127.0.0.1
+      - { name: MOKIE_PUBLIC_URL, value: "https://mokie.apps.example.com" }
+      - { name: MOKIE_ADMIN_ALLOWED_HOSTS, value: "mokie-admin.apps.example.com" }
+    ports: [{ name: http, containerPort: 8080 }]               # 9090 non va esposta
+  - name: oauth-proxy
+    args:
+      - --provider=openshift
+      - --upstream=http://127.0.0.1:9090
+      - --proxy-prefix=/_admin/oauth
+      - --http-address=:4180
+      # ... service account, cookie secret, regole di accesso
+    ports: [{ name: proxy, containerPort: 4180 }]</code></pre>
+<p>Due route: <code>mokie.apps.example.com</code> → porta 8080 (mock, proxy, flussi) e
+<code>mokie-admin.apps.example.com</code> → porta 4180 del proxy. Per un accesso occasionale senza proxy basta
+<code>oc port-forward deploy/mokie 9090:9090</code> e aprire <code>http://localhost:9090/_admin/</code>.</p>
 
 <nav class="pager"><a class="prev" href="index.html"><small>← Precedente</small>Panoramica</a><a class="next" href="proxy.html"><small>Successiva →</small>Proxy e backend</a></nav>
 <footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>

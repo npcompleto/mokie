@@ -38,6 +38,15 @@ pagina di flusso).</p>
 <p>Cliccando una riga si apre il dettaglio con header e body della richiesta e della risposta (i JSON sono formattati), il
 mock o backend che ha risposto e il comando <strong>cURL</strong> per ripetere la chiamata da terminale.</p>
 <figure><img src="img/traffico-dettaglio.png" alt="Dettaglio di una richiesta arricchita da un mock." loading="lazy"><figcaption>Dettaglio di una richiesta arricchita da un mock.</figcaption></figure>
+<h3 id="header-mascherati">Header mascherati<a class="anchor" href="#header-mascherati">#</a></h3>
+<p>I valori degli header con credenziali non vengono salvati nel log: <code>Authorization</code>,
+<code>Proxy-Authorization</code>, <code>Cookie</code>, <code>Set-Cookie</code>, <code>X-Api-Key</code>, <code>Api-Key</code>,
+<code>X-Auth-Token</code>, <code>X-Access-Token</code> e <code>X-Amz-Security-Token</code> compaiono come <code>***</code>.
+Dove aiuta si mantiene la forma: <code>Bearer ***</code>, <code>sid=***; theme=***</code>,
+<code>sid=***; Path=/; HttpOnly</code>. Il mascheramento riguarda solo ciò che viene registrato: richieste e risposte passano
+da Mokie invariate. La lista si modifica da <strong>Impostazioni</strong> (lista vuota = nessun mascheramento); le richieste
+già registrate restano come sono, usa <strong>Svuota</strong> per cancellarle. Con <em>Crea mock</em>, per un header mascherato
+viene proposta la condizione <code>exists</code> invece di <code>equals</code>. I body non vengono mascherati.</p>
 
 <h2 id="crea-mock">Crea un mock da una richiesta<a class="anchor" href="#crea-mock">#</a></h2>
 <p>Il pulsante <strong>Crea mock</strong> (nella riga o nel dettaglio) apre l'editor dei mock già compilato:</p>

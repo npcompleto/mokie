@@ -9,12 +9,16 @@ export function flattenHeaders(h: IncomingReq['headers']): Record<string, string
   return out;
 }
 
+/** Own data property, also for keys like `__proto__` (a plain assignment would change the object's prototype). */
+function put<T>(obj: Record<string, T>, k: string, v: T) {
+  Object.defineProperty(obj, k, { value: v, enumerable: true, writable: true, configurable: true });
+}
+
 export function parseQuery(search: string): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};
   for (const [k, v] of new URLSearchParams(search)) {
-    const cur = out[k];
-    if (cur === undefined) out[k] = v;
-    else out[k] = Array.isArray(cur) ? [...cur, v] : [cur, v];
+    const cur = Object.hasOwn(out, k) ? out[k] : undefined;
+    put(out, k, cur === undefined ? v : Array.isArray(cur) ? [...cur, v] : [cur, v]);
   }
   return out;
 }
@@ -27,11 +31,13 @@ export function parseCookies(header: string | undefined): Record<string, string>
     if (i < 0) continue;
     const k = part.slice(0, i).trim();
     const v = part.slice(i + 1).trim();
+    let value = v;
     try {
-      out[k] = decodeURIComponent(v);
+      value = decodeURIComponent(v);
     } catch {
-      out[k] = v;
+      /* keep it raw */
     }
+    put(out, k, value);
   }
   return out;
 }

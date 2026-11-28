@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ---------- build: compila la UI (servono le devDependencies) ----------
-FROM node:26-slim AS build
+# Immagine base fissata per digest (build riproducibili): Dependabot apre una PR quando ne esce una nuova.
+FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -12,7 +13,7 @@ COPY . .
 RUN npm run build
 
 # ---------- deps: solo le dipendenze di runtime del server (+ @mokie/shared) ----------
-FROM node:26-slim AS deps
+FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -21,7 +22,7 @@ COPY packages/ui/package.json packages/ui/
 RUN npm ci --omit=dev -w @mokie/server --ignore-scripts && npm cache clean --force
 
 # ---------- runtime ----------
-FROM node:26-slim
+FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 LABEL org.opencontainers.image.title="Mokie" \
       org.opencontainers.image.description="Mock server con stato condiviso, proxy passthrough e flussi interattivi" \
       org.opencontainers.image.source="https://github.com/npcompleto/mokie" \
@@ -44,12 +45,17 @@ COPY --from=build --chown=1000:0 /app/packages/server/package.json ./packages/se
 COPY --from=build --chown=1000:0 /app/packages/server/src ./packages/server/src
 COPY --from=build --chown=1000:0 /app/packages/ui/dist ./packages/ui/dist
 
-# OpenShift esegue il container con un UID arbitrario ma sempre con GID 0.
-# /app serve solo in lettura; /data (SQLite + WAL) deve essere scrivibile dal gruppo 0.
-# La cache di tsx finisce in /tmp, già scrivibile da chiunque.
-RUN mkdir -p /data \
+# - correzioni di sicurezza Debian uscite dopo la build dell'immagine base (la build fallisce se i mirror non rispondono);
+# - OpenShift esegue il container con un UID arbitrario ma sempre con GID 0: /app serve solo in lettura,
+#   /data (SQLite + WAL) deve essere scrivibile dal gruppo 0; la cache di tsx finisce in /tmp;
+# - npm/npx non servono a runtime: rimuoverli riduce la superficie d'attacco e le CVE segnalate dagli scanner.
+RUN apt-get update --error-on=any \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /data \
  && chown 1000:0 /data \
- && chmod 2775 /data
+ && chmod 2775 /data \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
 
 # utente non root numerico (l'utente "node" dell'immagine base); su OpenShift viene sostituito dall'UID del namespace
 USER 1000
