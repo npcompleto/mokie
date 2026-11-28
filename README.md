@@ -36,6 +36,11 @@ npm start            # UI servita su http://localhost:8080/_admin/
 
 Con Docker: `docker compose up --build` (dati nel volume `mokie-data`).
 
+L'immagine gira come utente non root (UID 1000, gruppo 0) ed è compatibile con OpenShift, che assegna un UID
+arbitrario sempre con GID 0: `/data` è scrivibile dal gruppo 0, il resto di `/app` è in sola lettura.
+Se hai un volume creato con un'immagine precedente (che girava come root), correggi i permessi una volta:
+`docker run --rm -u 0 -v mokie_mokie-data:/data --entrypoint sh <immagine> -c 'chown -R 1000:0 /data && chmod -R g=u /data'`.
+
 | Variabile | Default | Significato |
 |---|---|---|
 | `MOKIE_PORT` | `8080` | l'unica porta: a questa puntano i client, la UI è su `/_admin/` |
