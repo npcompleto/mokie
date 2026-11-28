@@ -334,6 +334,10 @@ Il contesto della sessione (`ctx.*`) contiene i parametri passati a `flowUrl`. I
 (default `{{ctx.redirectUrl}}`) e ogni CTA aggiunge i propri parametri di query. Le sessioni sono monouso e scadono
 dopo un TTL configurabile.
 
+Il redirect accetta `http`, `https` e gli schemi delle app (deep link come `myapp://pagamento/esito`); gli schemi che
+eseguono o incorporano contenuto nel browser (`javascript:`, `data:`, `vbscript:`, `file:`, `blob:`, `about:`) vengono
+rifiutati e la pagina mostra l'errore invece di reindirizzare.
+
 Per i test automatici si può saltare la pagina: `GET /__mokie/p/<token>?choose=<ctaId>`.
 
 ### Import / Export

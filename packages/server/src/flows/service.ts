@@ -8,6 +8,9 @@ import { renderErrorPage, renderFlowPage, renderResultPage } from './page.ts';
 
 export const FLOW_PREFIX = '/__mokie/p/';
 
+/** Schemes a flow page never redirects to. */
+const BLOCKED_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:', 'about:', 'filesystem:']);
+
 export type FlowResult = { status: number; headers: Record<string, string>; body: string; note: string };
 
 export class FlowService {
@@ -84,6 +87,11 @@ export class FlowService {
       u = new URL(raw);
     } catch {
       return { error: `Redirect URL non valido: ${raw}` };
+    }
+    // the URL usually comes from the client request (redirect_url): never redirect to a scheme that runs or embeds
+    // content in the browser. http(s) and custom app schemes (deep links such as myapp://result) are allowed.
+    if (BLOCKED_SCHEMES.has(u.protocol)) {
+      return { error: `Redirect URL non ammesso: lo schema "${u.protocol}" non è consentito.` };
     }
     for (const [k, v] of Object.entries(cta.redirectParams)) {
       const val = render(v, tctx);

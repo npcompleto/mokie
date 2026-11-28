@@ -899,6 +899,10 @@ effetti dei pulsanti:</p>
                     → ctx.redirectUrl, ctx.orderId, ctx.amount""")}
 <p>Se il redirect URL contiene già dei parametri, quelli dei pulsanti vengono aggiunti in coda:
 <code>https://shop/done?ref=x</code> → <code>https://shop/done?ref=x&amp;status=OK&amp;orderId=A1</code>.</p>
+<p>Il redirect accetta <code>http</code>, <code>https</code> e gli schemi delle app (deep link come
+<code>myapp://pagamento/esito</code>). Gli schemi che eseguono o incorporano contenuto nel browser (<code>javascript:</code>,
+<code>data:</code>, <code>vbscript:</code>, <code>file:</code>, <code>blob:</code>, <code>about:</code>) vengono rifiutati: la
+pagina mostra l'errore invece di reindirizzare.</p>
 
 {h2('sessioni', 'Sessioni')}
 <ul>

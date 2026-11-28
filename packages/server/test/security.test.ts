@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMokie, type Mokie } from '../src/app.ts';
@@ -207,5 +207,35 @@ describe('guard helpers and config', () => {
     expect(loadConfig({}).adminAllowedHosts).toEqual([]);
     expect(loadConfig({}).host).toBe('localhost');
     expect(loadConfig({ MOKIE_HOST: '0.0.0.0' }).host).toBe('0.0.0.0');
+  });
+});
+
+describe('flow pages: redirect target', () => {
+  const start = async (redirect_url: string) => {
+    const pay = await inject('POST', '/payments', { orderId: `R${Math.random()}`, redirect_url, amount: 1 }, { host: 'mokie.test' });
+    const token = (pay.json().paymentUrl as string).split('/').pop();
+    return inject('GET', `/__mokie/p/${token}?choose=ok`, undefined, { host: 'mokie.test' });
+  };
+
+  beforeAll(async () => {
+    const bundle = JSON.parse(readFileSync(new URL('../../../examples/payment-flow.json', import.meta.url), 'utf8'));
+    expect((await inject('POST', '/_admin/api/import', bundle)).statusCode).toBe(200);
+  });
+
+  it('refuses schemes that run or embed content in the browser', async () => {
+    for (const url of ['javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:x', 'file:///etc/passwd', 'blob:https://a/b', 'about:blank']) {
+      const r = await start(url);
+      expect(r.statusCode, url).toBe(200);
+      expect(r.headers.location, url).toBeUndefined();
+      expect(r.body, url).toMatch(/non è consentito/);
+    }
+  });
+
+  it('allows http(s) and app deep links', async () => {
+    for (const url of ['https://shop.example/done', 'http://localhost:3000/done', 'myapp://payment/result']) {
+      const r = await start(url);
+      expect(r.statusCode, url).toBe(303);
+      expect(r.headers.location, url).toMatch(new RegExp('^' + url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '\\?status=OK'));
+    }
   });
 });
