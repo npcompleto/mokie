@@ -13,7 +13,7 @@
     "@codemirror/lang-json": "^6.0.0",
     "@mantine/core": "^8.0.0",
     "@mantine/hooks": "^8.0.0",
-    "@mantine/notifications": "^8.0.0",
+    "@mantine/notifications": "^9.8.2",
     "@mokie/shared": "*",
     "@tabler/icons-react": "^3.0.0",
     "@uiw/react-codemirror": "^4.23.0",
