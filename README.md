@@ -46,11 +46,12 @@ Se hai un volume creato con un'immagine precedente (che girava come root), corre
 | Variabile | Default | Significato |
 |---|---|---|
 | `MOKIE_PORT` | `8080` | la porta a cui puntano i client; ospita anche la UI su `/_admin/`, se non è impostata `MOKIE_ADMIN_PORT` |
-| `MOKIE_HOST` | `0.0.0.0` | interfaccia di ascolto |
+| `MOKIE_HOST` | `localhost` | interfaccia di ascolto (solo loopback, IPv4 e IPv6); l'immagine Docker usa `0.0.0.0` |
 | `MOKIE_DB_PATH` | `data/mokie.db` | file SQLite |
 | `MOKIE_PUBLIC_URL` | — | base degli URL delle pagine di flusso (altrimenti viene ricavata dall'header `Host`) |
 | `MOKIE_ADMIN_PORT` | — | porta separata per UI e API di amministrazione ([dettagli](#proteggere-lamministrazione)); se non impostata tutto resta su `MOKIE_PORT` |
 | `MOKIE_ADMIN_HOST` | `127.0.0.1` | interfaccia di ascolto della porta admin (solo con `MOKIE_ADMIN_PORT`) |
+| `MOKIE_ADMIN_ALLOWED_HOSTS` | — | nomi host con cui si può aprire l'amministrazione, oltre a loopback, IP e host dell'URL pubblico ([dettagli](#host-e-origini-ammessi)) |
 
 Per provare subito il flusso di pagamento: **Impostazioni → Importa** `examples/payment-flow.json`.
 
@@ -61,7 +62,40 @@ La UI e le API di amministrazione **non hanno autenticazione** e permettono di m
 installato su un server o su un cluster condiviso conviene metterlo dietro un proxy di autenticazione, per esempio
 un sidecar [`oauth-proxy`](https://github.com/openshift/oauth-proxy) su OpenShift.
 
-Con una sola porta però il proxy si può aggirare: chiunque raggiunga la porta dei mock (un altro pod del cluster,
+Mokie applica sempre due protezioni di base: accetta l'amministrazione solo su
+[host e origini ammessi](#host-e-origini-ammessi) e, fuori da un container, ascolta solo su loopback. Non sono però
+un'autenticazione: chi raggiunge la porta può usare l'amministrazione.
+
+### Host e origini ammessi
+
+Senza questo controllo un sito malevolo aperto nel browser di chi usa Mokie potrebbe, con il *DNS rebinding*,
+far puntare un proprio nome a `127.0.0.1` e usare l'amministrazione (e quindi eseguire script sul PC). Per questo le
+richieste a `/_admin/` vengono accettate solo se l'header `Host` è uno di questi:
+
+- `localhost` e i suoi sottodomini (`*.localhost`);
+- un indirizzo IP (`127.0.0.1`, `[::1]`, `192.168.1.20`, …): un sito esterno non può far inviare al browser un IP come host;
+- l'host di `MOKIE_PUBLIC_URL` o dell'URL pubblico impostato in **Impostazioni** (anche se cambiato a runtime);
+- i nomi elencati in `MOKIE_ADMIN_ALLOWED_HOSTS`, separati da virgola o spazio. Un nome che inizia con un punto vale
+  anche per i sottodomini (`.apps.example.com`); `*` disattiva il controllo.
+
+Le richieste che modificano dati (`POST`, `PUT`, `PATCH`, `DELETE`) che arrivano da un browser devono inoltre avere un
+header `Origin` ammesso con le stesse regole; le richieste senza `Origin` (curl, script di CI) non sono toccate.
+Le richieste rifiutate ricevono **403** con un messaggio che indica cosa configurare:
+
+```bash
+# Mokie su un server raggiunto come http://mokie-dev:8080
+MOKIE_ADMIN_ALLOWED_HOSTS=mokie-dev npm start
+```
+
+Le risposte dell'amministrazione hanno anche header di sicurezza: `Content-Security-Policy` (solo risorse dalla
+stessa origine, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+`Cross-Origin-Resource-Policy` e `Cross-Origin-Opener-Policy`.
+
+Mock, proxy e pagine di flusso non sono interessati da questi controlli.
+
+### Porta separata
+
+Con una sola porta un proxy di autenticazione si può aggirare: chiunque raggiunga la porta dei mock (un altro pod del cluster,
 un `port-forward`, una route configurata male) raggiunge anche `/_admin/`. Per questo l'amministrazione può essere
 servita da una **porta separata**, in ascolto per default solo su loopback.
 
@@ -73,7 +107,7 @@ client ──► :8080 ┼─ /_admin/*       404 (riservato, mai inoltrato ai b
 auth proxy ──► 127.0.0.1:9090 ─ /_admin/  UI + API + eventi live (SSE)
 ```
 
-### Attivazione
+Si attiva con `MOKIE_ADMIN_PORT`:
 
 ```bash
 MOKIE_ADMIN_PORT=9090 npm start
@@ -110,7 +144,9 @@ Senza `MOKIE_ADMIN_PORT` il comportamento è quello di sempre: una sola porta, a
 ### Esempi
 
 **OpenShift con oauth-proxy come sidecar.** Mokie e il proxy stanno nello stesso pod: il Service espone solo la porta
-dei mock e quella del proxy, la porta admin resta su loopback.
+dei mock e quella del proxy, la porta admin resta su loopback. Usa **un hostname dedicato** per l'amministrazione
+(es. `mokie-admin.apps.example.com`) e non una route `/_admin` sullo stesso host dei mock: le risposte dei mock e dei
+backend sono contenuti arbitrari e, sulla stessa origine, potrebbero usare la sessione dell'amministrazione.
 
 ```yaml
 containers:
@@ -118,18 +154,20 @@ containers:
     env:
       - { name: MOKIE_ADMIN_PORT, value: "9090" }          # MOKIE_ADMIN_HOST resta 127.0.0.1
       - { name: MOKIE_PUBLIC_URL, value: "https://mokie.apps.example.com" }
+      - { name: MOKIE_ADMIN_ALLOWED_HOSTS, value: "mokie-admin.apps.example.com" }
     ports: [{ name: http, containerPort: 8080 }]          # 9090 non va esposta
   - name: oauth-proxy
     args:
       - --provider=openshift
       - --upstream=http://127.0.0.1:9090
-      - --proxy-prefix=/_admin/oauth                       # la callback OAuth resta sotto /_admin/
+      - --proxy-prefix=/_admin/oauth                       # callback OAuth: /_admin/oauth/callback
       - --http-address=:4180
       # ... service account, cookie secret, regole di accesso
     ports: [{ name: proxy, containerPort: 4180 }]
 ```
 
-La route pubblica `/` punta alla porta 8080, la route `/_admin` alla porta 4180 del proxy.
+Due route: `mokie.apps.example.com` → porta 8080 (mock, proxy, flussi) e `mokie-admin.apps.example.com` → porta 4180
+del proxy (amministrazione).
 
 **Accesso temporaneo senza proxy.** Con `oc port-forward` (o `kubectl port-forward`) si raggiunge la porta admin
 del pod; l'autorizzazione è quella del cluster (`pods/portforward`):
@@ -149,6 +187,7 @@ services:
       - "8080:8080"               # mock/proxy
       - "127.0.0.1:9090:9090"     # admin, solo da questa macchina
     environment:
+      - MOKIE_HOST=0.0.0.0
       - MOKIE_ADMIN_PORT=9090
       - MOKIE_ADMIN_HOST=0.0.0.0
 ```
@@ -209,6 +248,11 @@ confrontati come stringhe, quindi `"123"` corrisponde a `123`.
 
 Gli effetti vengono applicati *prima* di generare la risposta, che vede quindi lo stato aggiornato.
 Gli snapshot permettono di salvare e ripristinare lo stato (es. prima di una suite di test).
+
+I segmenti `__proto__`, `constructor` e `prototype` sono riservati nei percorsi di stato: i percorsi sono spesso
+template con dati della richiesta (`orders.{{params.id}}.status`) e una richiesta come `PUT /orders/__proto__`
+risponde **400** invece di modificare lo stato. In lettura (condizioni `state`, helper `get`) si seguono solo le chiavi
+dello stato, mai proprietà ereditate come `constructor` o `toString`.
 
 ### Test Data
 I *dataset* sono i dati di partenza dello stato: un JSON oppure una **tabella** (modificabile come un foglio, con import
@@ -306,6 +350,6 @@ examples/         bundle importabili
 ```
 
 ```bash
-npm test             # vitest: unit + integrazione (backend finto, flusso di pagamento end-to-end, persistenza, porta admin separata)
+npm test             # vitest: unit + integrazione (backend finto, flusso di pagamento end-to-end, persistenza, porta admin separata, sicurezza)
 npm run typecheck
 ```

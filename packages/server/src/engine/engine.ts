@@ -79,7 +79,8 @@ export class Engine {
       else res = await this.dispatch(inReq, req);
     } catch (e) {
       res = {
-        status: 500,
+        // 400 for errors caused by the request itself (e.g. a reserved segment in a templated state path)
+        status: (e as { statusCode?: number }).statusCode === 400 ? 400 : 500,
         headers: { 'content-type': 'application/json' },
         body: Buffer.from(JSON.stringify({ mokieError: (e as Error).message })),
         source: 'error',
