@@ -15,6 +15,7 @@ import type {
   TrafficSummary,
 } from '@mokie/shared';
 import { type DB, json, now, parse } from './index.ts';
+import { DEFAULT_MASKED_HEADERS } from '../traffic/mask.ts';
 
 type Row = Record<string, any>;
 
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trafficRetention: 5000,
   maxBodyBytes: 256 * 1024,
   noBackendFallback: 'notFound',
+  maskHeaders: DEFAULT_MASKED_HEADERS,
 };
 
 /** All persistence lives here; one instance per DB. */

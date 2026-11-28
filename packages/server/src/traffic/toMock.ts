@@ -1,4 +1,5 @@
 import type { Condition, MockInput, TrafficEntry } from '@mokie/shared';
+import { isMasked } from './mask.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NUM = /^\d+$/;
@@ -31,7 +32,8 @@ export type MockDraft = { mock: MockInput; suggestedConditions: Condition[] };
 export function trafficToMock(t: TrafficEntry): MockDraft {
   const { pattern, params } = inferPathPattern(t.path);
   const headers: Record<string, string> = {};
-  for (const k of KEEP_RES_HEADERS) if (t.resHeaders[k]) headers[k] = t.resHeaders[k];
+  // masked values (e.g. `sid=***`) would be useless in a mock response
+  for (const k of KEEP_RES_HEADERS) if (t.resHeaders[k] && !isMasked(t.resHeaders[k])) headers[k] = t.resHeaders[k];
 
   let body = t.resBody;
   if (/json/i.test(headers['content-type'] ?? '')) {
@@ -47,7 +49,11 @@ export function trafficToMock(t: TrafficEntry): MockDraft {
   const q = new URL(t.url, 'http://x').searchParams;
   for (const [k, v] of q) suggested.push({ source: 'query', key: k, operator: 'equals', value: v });
   for (const h of INTERESTING_REQ_HEADERS) {
-    if (t.reqHeaders[h]) suggested.push({ source: 'header', key: h, operator: 'equals', value: t.reqHeaders[h] });
+    if (t.reqHeaders[h]) {
+      // a masked value (e.g. `Bearer ***`) cannot be matched: suggest that the header is present
+      if (isMasked(t.reqHeaders[h])) suggested.push({ source: 'header', key: h, operator: 'exists', value: '' });
+      else suggested.push({ source: 'header', key: h, operator: 'equals', value: t.reqHeaders[h] });
+    }
   }
   try {
     const b = JSON.parse(t.reqBody);

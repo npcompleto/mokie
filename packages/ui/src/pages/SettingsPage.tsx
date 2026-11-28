@@ -1,4 +1,4 @@
-import { Button, Card, Checkbox, FileButton, Group, NumberInput, Select, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Card, Checkbox, FileButton, Group, NumberInput, Select, Stack, TagsInput, Text, TextInput, Title } from '@mantine/core';
 import { IconDownload, IconUpload } from '@tabler/icons-react';
 import type { Settings } from '@mokie/shared';
 import { useEffect, useState } from 'react';
@@ -74,6 +74,16 @@ export function SettingsPage() {
               value={s.noBackendFallback}
               onChange={(v) => setS({ ...s, noBackendFallback: (v ?? 'notFound') as Settings['noBackendFallback'] })}
               allowDeselect={false}
+            />
+            <TagsInput
+              label="Header mascherati nel log del traffico"
+              description="I valori di questi header vengono salvati come *** (Authorization tiene lo schema, i cookie tengono i nomi). Le richieste passano comunque invariate."
+              className="mono"
+              placeholder="aggiungi un header e premi Invio"
+              value={s.maskHeaders}
+              onChange={(v) => setS({ ...s, maskHeaders: v.map((h) => h.trim().toLowerCase()).filter(Boolean) })}
+              splitChars={[',', ' ']}
+              clearable
             />
             <Group justify="flex-end">
               <Button onClick={() => attempt(() => api.saveSettings(s), 'Impostazioni salvate')}>Salva</Button>

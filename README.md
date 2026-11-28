@@ -320,6 +320,12 @@ Se lo script non restituisce nulla viene usata la risposta definita nella tab "R
 
 ### Traffico
 Tutte le richieste che transitano (mock, proxy, flussi, errori) sono registrate e visibili in tempo reale.
+
+I valori degli header con credenziali (`Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`,
+`Api-Key`, `X-Auth-Token`, `X-Access-Token`, `X-Amz-Security-Token`) vengono salvati come `***`, mantenendo la forma dove
+aiuta (`Bearer ***`, `sid=***; Path=/`). Solo il log è mascherato: richieste e risposte passano invariate. La lista si
+cambia da **Impostazioni** (vuota = nessun mascheramento); le richieste già registrate restano come sono. I body non
+vengono mascherati.
 Da qualunque richiesta si può fare **"Crea mock"**: l'editor si apre precompilato con metodo, path (gli id diventano
 parametri, es. `/orders/123` → `/orders/:orderId`), risposta reale del backend e condizioni suggerite
 (parametri, query, header rilevanti, campi del body) da aggiungere con un clic.

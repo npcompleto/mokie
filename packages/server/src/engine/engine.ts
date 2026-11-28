@@ -10,6 +10,7 @@ import { evaluateMock, findMock, type MockEvaluation } from './matcher.ts';
 import { forward, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts';
 import { flattenHeaders, isTextual, parseBody, toMokieRequest } from './request.ts';
 import { runScript } from './sandbox.ts';
+import { maskHeaders } from '../traffic/mask.ts';
 import { render, type TemplateContext } from './template.ts';
 import type { IncomingReq, MokieRequest, OutgoingRes } from './types.ts';
 
@@ -87,7 +88,7 @@ export class Engine {
         note: (e as Error).message,
       };
     }
-    this.record(req, res, performance.now() - started, settings.trafficRetention, settings.maxBodyBytes);
+    this.record(req, res, performance.now() - started, settings.trafficRetention, settings.maxBodyBytes, settings.maskHeaders);
     return res;
   }
 
@@ -388,14 +389,14 @@ export class Engine {
     };
   }
 
-  private record(req: MokieRequest, res: OutgoingRes, ms: number, retention: number, maxBody: number) {
-    const resHeaders = flattenHeaders(res.headers);
+  private record(req: MokieRequest, res: OutgoingRes, ms: number, retention: number, maxBody: number, masked: string[]) {
+    const resHeaders = maskHeaders(flattenHeaders(res.headers), masked);
     const entry: Omit<TrafficEntry, 'id'> = {
       ts: new Date().toISOString(),
       method: req.method,
       url: req.url,
       path: req.path,
-      reqHeaders: req.headers,
+      reqHeaders: maskHeaders(req.headers, masked),
       reqBody: bodyForLog(req.rawBody ? Buffer.from(req.rawBody) : Buffer.alloc(0), req.headers['content-type'], maxBody),
       status: res.status,
       resHeaders,

@@ -217,6 +217,8 @@ export type Settings = {
   maxBodyBytes: number;
   /** what to do when no mock matches and no backend matches */
   noBackendFallback: 'notFound' | 'badGateway';
+  /** headers whose values are masked in the traffic log (lower-case names); requests are forwarded unchanged */
+  maskHeaders: string[];
 };
 
 export const ExportBundleSchema = z.object({

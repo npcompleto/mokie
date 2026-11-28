@@ -75,6 +75,11 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         trafficRetention: z.number().int().min(0).optional(),
         maxBodyBytes: z.number().int().min(1024).optional(),
         noBackendFallback: z.enum(['notFound', 'badGateway']).optional(),
+        maskHeaders: z
+          .array(z.string().trim().toLowerCase().regex(/^[!#$%&'*+.^_`|~0-9a-z-]+$/, 'nome di header non valido'))
+          .max(100)
+          .transform((l) => [...new Set(l)])
+          .optional(),
       }),
       req.body,
     );
