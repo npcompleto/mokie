@@ -11,6 +11,8 @@ COPY packages/ui/package.json packages/ui/
 RUN npm ci
 COPY . .
 RUN npm run build
+# /data dell'immagine finale (che non ha una shell per crearla): vuota, la proprietà e i permessi li dà la COPY
+RUN mkdir /data-empty
 
 # ---------- deps: solo le dipendenze di runtime del server (+ @mokie/shared) ----------
 FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS deps
@@ -22,7 +24,10 @@ COPY packages/ui/package.json packages/ui/
 RUN npm ci --omit=dev -w @mokie/server --ignore-scripts && npm cache clean --force
 
 # ---------- runtime ----------
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
+# Distroless: solo Node e le librerie di sistema che usa (libc, libstdc++, libgcc), senza shell, apt, coreutils o npm.
+# Molte meno CVE da scanner e superficie d'attacco minima; le correzioni arrivano con i rilasci dell'immagine
+# (Dependabot propone il nuovo digest). Per il debug: `oc debug` o un container effimero, non `oc rsh`.
+FROM gcr.io/distroless/nodejs26-debian13@sha256:13e3ac17e2911d238622fea7808a7a161ba6b33a41e542ded6e399387e1dbc84
 LABEL org.opencontainers.image.title="Mokie" \
       org.opencontainers.image.description="Mock server con stato condiviso, proxy passthrough e flussi interattivi" \
       org.opencontainers.image.source="https://github.com/npcompleto/mokie" \
@@ -45,20 +50,13 @@ COPY --from=build --chown=1000:0 /app/packages/server/package.json ./packages/se
 COPY --from=build --chown=1000:0 /app/packages/server/src ./packages/server/src
 COPY --from=build --chown=1000:0 /app/packages/ui/dist ./packages/ui/dist
 
-# - correzioni di sicurezza Debian uscite dopo la build dell'immagine base (la build fallisce se i mirror non rispondono);
-# - OpenShift esegue il container con un UID arbitrario ma sempre con GID 0: /app serve solo in lettura,
-#   /data (SQLite + WAL) deve essere scrivibile dal gruppo 0; la cache di tsx finisce in /tmp;
-# - npm/npx non servono a runtime: rimuoverli riduce la superficie d'attacco e le CVE segnalate dagli scanner.
-RUN apt-get update --error-on=any \
- && apt-get upgrade -y --no-install-recommends \
- && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /data \
- && chown 1000:0 /data \
- && chmod 2775 /data \
- && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
+# OpenShift esegue il container con un UID arbitrario ma sempre con GID 0: /app serve solo in lettura,
+# /data (SQLite + WAL) deve essere scrivibile dal gruppo 0; la cache di tsx finisce in /tmp (1777).
+COPY --from=build --chown=1000:0 --chmod=775 /data-empty /data
 
-# utente non root numerico (l'utente "node" dell'immagine base); su OpenShift viene sostituito dall'UID del namespace
+# utente non root numerico; su OpenShift viene sostituito dall'UID del namespace
 USER 1000
 VOLUME /data
 EXPOSE 8080
-CMD ["node", "--import", "tsx", "packages/server/src/index.ts"]
+# l'entrypoint dell'immagine è /nodejs/bin/node
+CMD ["--import", "tsx", "packages/server/src/index.ts"]

@@ -247,7 +247,9 @@ così mock e stato sopravvivono ai riavvii del container.</p>
 sempre con GID 0. Dentro il container Mokie ascolta su <code>0.0.0.0</code>.</p>
 <p>Le immagini pronte sono pubblicate su <code>ghcr.io/npcompleto/mokie</code> (tag <code>main</code>, <code>X.Y.Z</code> per i
 rilasci, <code>sha-…</code> per ogni commit). Ogni immagine viene analizzata con <a href="https://trivy.dev">Trivy</a> prima
-della pubblicazione e contiene solo il server, le dipendenze di runtime e la UI compilata.</p>
+della pubblicazione. È basata su <em>distroless</em>: contiene solo Node, il server con le dipendenze di runtime e la UI
+compilata, senza shell né gestore di pacchetti. Per il debug su OpenShift usa <code>oc debug</code> o un container
+effimero.</p>
 
 {h2('sviluppo', 'In sviluppo')}
 {code("""npm run dev""", lang='sh')}

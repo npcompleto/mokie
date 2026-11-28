@@ -41,15 +41,18 @@ Con Docker: `docker compose up --build` (dati nel volume `mokie-data`).
 L'immagine gira come utente non root (UID 1000, gruppo 0) ed è compatibile con OpenShift, che assegna un UID
 arbitrario sempre con GID 0: `/data` è scrivibile dal gruppo 0, il resto di `/app` è in sola lettura.
 Se hai un volume creato con un'immagine precedente (che girava come root), correggi i permessi una volta:
-`docker run --rm -u 0 -v mokie_mokie-data:/data --entrypoint sh <immagine> -c 'chown -R 1000:0 /data && chmod -R g=u /data'`.
+`docker run --rm -v mokie_mokie-data:/data busybox sh -c 'chown -R 1000:0 /data && chmod -R g=u /data'`.
 
-L'immagine finale contiene solo il server, le sue dipendenze di runtime e la UI compilata: niente strumenti di sviluppo e
-niente `npm`. L'immagine base è fissata per digest e in build vengono applicati gli aggiornamenti di sicurezza Debian.
+L'immagine finale è basata su [distroless](https://github.com/GoogleContainerTools/distroless) (`nodejs26-debian13`,
+fissata per digest): contiene solo Node, le librerie di sistema che usa, il server con le sue dipendenze di runtime e la UI
+compilata. Niente shell, `apt`, coreutils o `npm`: meno superficie d'attacco e molte meno CVE segnalate dagli scanner.
+Per il debug su OpenShift si usa `oc debug` o un container effimero (`oc rsh` non funziona, non c'è una shell).
 
 **CI** (`.github/workflows/ci.yml`): a ogni push e pull request esegue `npm audit` sulle dipendenze di runtime, typecheck,
 test e build della UI; poi costruisce l'immagine e la analizza con [Trivy](https://trivy.dev). La build fallisce se ci
-sono vulnerabilità HIGH o CRITICAL **con una correzione disponibile**; il report completo va in *Security → Code scanning*
-(se attivo sul repository). Su `main` e sui tag `v*` l'immagine viene pubblicata su `ghcr.io/npcompleto/mokie`
+sono vulnerabilità HIGH o CRITICAL **con una correzione disponibile**. In *Security → Code scanning* arrivano solo le
+vulnerabilità con una correzione disponibile, quindi ogni segnalazione è qualcosa da fare; il report completo (tutte le
+severità, anche senza correzione) è scaricabile come artifact `trivy-full-report` di ogni esecuzione. Su `main` e sui tag `v*` l'immagine viene pubblicata su `ghcr.io/npcompleto/mokie`
 (tag `sha-…`, `main`, `X.Y.Z`, `X.Y`). Dependabot propone ogni settimana gli aggiornamenti di dipendenze npm, immagine
 base e GitHub Actions.
 
