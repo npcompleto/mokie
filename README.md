@@ -43,6 +43,16 @@ arbitrario sempre con GID 0: `/data` è scrivibile dal gruppo 0, il resto di `/a
 Se hai un volume creato con un'immagine precedente (che girava come root), correggi i permessi una volta:
 `docker run --rm -u 0 -v mokie_mokie-data:/data --entrypoint sh <immagine> -c 'chown -R 1000:0 /data && chmod -R g=u /data'`.
 
+L'immagine finale contiene solo il server, le sue dipendenze di runtime e la UI compilata: niente strumenti di sviluppo e
+niente `npm`. L'immagine base è fissata per digest e in build vengono applicati gli aggiornamenti di sicurezza Debian.
+
+**CI** (`.github/workflows/ci.yml`): a ogni push e pull request esegue `npm audit` sulle dipendenze di runtime, typecheck,
+test e build della UI; poi costruisce l'immagine e la analizza con [Trivy](https://trivy.dev). La build fallisce se ci
+sono vulnerabilità HIGH o CRITICAL **con una correzione disponibile**; il report completo va in *Security → Code scanning*
+(se attivo sul repository). Su `main` e sui tag `v*` l'immagine viene pubblicata su `ghcr.io/npcompleto/mokie`
+(tag `sha-…`, `main`, `X.Y.Z`, `X.Y`). Dependabot propone ogni settimana gli aggiornamenti di dipendenze npm, immagine
+base e GitHub Actions.
+
 | Variabile | Default | Significato |
 |---|---|---|
 | `MOKIE_PORT` | `8080` | la porta a cui puntano i client; ospita anche la UI su `/_admin/`, se non è impostata `MOKIE_ADMIN_PORT` |

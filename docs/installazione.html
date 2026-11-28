@@ -41,6 +41,9 @@ La stessa porta riceve le chiamate dei tuoi client.</p>
 così mock e stato sopravvivono ai riavvii del container.</p>
 <p>L'immagine gira come utente non root (UID 1000, gruppo 0) ed è compatibile con OpenShift, che assegna un UID arbitrario
 sempre con GID 0. Dentro il container Mokie ascolta su <code>0.0.0.0</code>.</p>
+<p>Le immagini pronte sono pubblicate su <code>ghcr.io/npcompleto/mokie</code> (tag <code>main</code>, <code>X.Y.Z</code> per i
+rilasci, <code>sha-…</code> per ogni commit). Ogni immagine viene analizzata con <a href="https://trivy.dev">Trivy</a> prima
+della pubblicazione e contiene solo il server, le dipendenze di runtime e la UI compilata.</p>
 
 <h2 id="sviluppo">In sviluppo<a class="anchor" href="#sviluppo">#</a></h2>
 <pre><code>npm run dev</code></pre>
