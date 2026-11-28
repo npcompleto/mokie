@@ -62,6 +62,9 @@ function parseMessage(buf: Buffer, opts: { noBody?: boolean } = {}): (RawMessage
   return { startLine, headers, body: Buffer.from(buf.subarray(pos, pos + len)), size: pos + len };
 }
 
+/** Socket data is a Buffer unless an encoding was set (never here); @types/node >= 26 types it as `string | Buffer`. */
+const toBuffer = (d: string | Buffer) => (typeof d === 'string' ? Buffer.from(d, 'latin1') : d);
+
 /** Send raw bytes to host:port, resolve with the raw response. */
 function rawRequest(port: number, bytes: Buffer, opts: { head?: boolean } = {}): Promise<RawMessage> {
   return new Promise((resolve, reject) => {
@@ -69,7 +72,7 @@ function rawRequest(port: number, bytes: Buffer, opts: { head?: boolean } = {}):
     let buf = Buffer.alloc(0);
     const timer = setTimeout(() => (sock.destroy(), reject(new Error('timeout; got: ' + buf.toString('latin1')))), 5000);
     sock.on('data', (d) => {
-      buf = Buffer.concat([buf, d]);
+      buf = Buffer.concat([buf, toBuffer(d)]);
       const status = buf.subarray(9, 12).toString();
       const msg = parseMessage(buf, { noBody: opts.head || status === '204' || status === '304' });
       if (msg) {
@@ -134,7 +137,7 @@ beforeAll(async () => {
   backend = net.createServer((sock) => {
     let buf = Buffer.alloc(0);
     sock.on('data', (d) => {
-      buf = Buffer.concat([buf, d]);
+      buf = Buffer.concat([buf, toBuffer(d)]);
       const msg = parseMessage(buf);
       if (!msg) return;
       received.push(msg);
