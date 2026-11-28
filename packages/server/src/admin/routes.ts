@@ -26,7 +26,7 @@ class HttpError extends Error {
   }
 }
 
-function body<T>(schema: ZodType<T, any, any>, data: unknown): T {
+function body<T>(schema: ZodType<T>, data: unknown): T {
   const r = schema.safeParse(data);
   if (!r.success) throw new HttpError(400, 'Dati non validi', r.error.issues);
   return r.data;
@@ -178,7 +178,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
       z.object({
         method: z.string().default('GET'),
         url: z.string().default('/'),
-        headers: z.record(z.string()).default({}),
+        headers: z.record(z.string(), z.string()).default({}),
         body: z.string().default(''),
       }),
       req.body,
@@ -194,7 +194,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
       z.object({
         method: z.string().default('GET'),
         url: z.string().startsWith('/').default('/'),
-        headers: z.record(z.string()).default({}),
+        headers: z.record(z.string(), z.string()).default({}),
         body: z.string().default(''),
       }),
       req.body,
@@ -310,7 +310,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   /** Create a test session (e.g. from the UI "Prova" button). */
   app.post('/api/flow-pages/:id/sessions', async (req) => {
     const page = found(repos.getFlowPage(idParam(req.params)), 'Pagina');
-    const { context } = body(z.object({ context: z.record(z.unknown()).default({}) }), req.body ?? {});
+    const { context } = body(z.object({ context: z.record(z.string(), z.unknown()).default({}) }), req.body ?? {});
     const base = repos.getSettings().publicUrl || `${req.protocol}://${mockHost(req)}`;
     return engine.flows.createSession(page.slug, context, base.replace(/\/+$/, ''));
   });
