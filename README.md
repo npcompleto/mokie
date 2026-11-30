@@ -53,7 +53,15 @@ test e build della UI; poi costruisce l'immagine e la analizza con [Trivy](https
 sono vulnerabilità HIGH o CRITICAL **con una correzione disponibile**. In *Security → Code scanning* arrivano solo le
 vulnerabilità con una correzione disponibile, quindi ogni segnalazione è qualcosa da fare; il report completo (tutte le
 severità, anche senza correzione) è scaricabile come artifact `trivy-full-report` di ogni esecuzione. Su `main` e sui tag `v*` l'immagine viene pubblicata su `ghcr.io/npcompleto/mokie`
-(tag `sha-…`, `main`, `X.Y.Z`, `X.Y`). Dependabot propone ogni settimana gli aggiornamenti di dipendenze npm, immagine
+(tag `sha-…`, `main`, `X.Y.Z`, `X.Y`, e `latest` sull'ultimo tag `v*`) e, se configurato, anche su Docker Hub con gli
+stessi tag. Per attivare Docker Hub, in *Settings → Secrets and variables → Actions* del repository:
+
+- variabile `DOCKERHUB_REPO`: il repository su Docker Hub, ad esempio `utente/mokie`;
+- secret `DOCKERHUB_USERNAME`: l'utente Docker Hub;
+- secret `DOCKERHUB_TOKEN`: un [access token](https://app.docker.com/settings/personal-access-tokens) con permesso
+  *Read & Write* (non la password).
+
+Senza la variabile `DOCKERHUB_REPO` la pubblicazione su Docker Hub viene saltata. Dependabot propone ogni settimana gli aggiornamenti di dipendenze npm, immagine
 base e GitHub Actions.
 
 | Variabile | Default | Significato |
