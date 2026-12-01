@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+// In the browser the admin CSP forbids eval (`script-src 'self'`). Without this, Zod probes it once with
+// `Function("")`: the probe is caught, but the browser reports a CSP violation. jitless skips the probe; the server
+// (no CSP) keeps the JIT-compiled parsers.
+if (typeof window !== 'undefined') z.config({ jitless: true });
+
 export const HTTP_METHODS = ['ANY', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
 
 export const OPERATORS = [

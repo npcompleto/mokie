@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Mantine packages must share the same version (a different major in one of them breaks the UI):
+      # always updated together, majors included. Listed first, so it takes precedence over the group below.
+      mantine:
+        patterns: ['@mantine/*']
       minor-and-patch:
         update-types: [minor, patch]
 
