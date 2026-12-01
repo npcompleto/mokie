@@ -7,11 +7,15 @@ updates:
       interval: weekly
     groups:
       # Mantine packages must share the same version (a different major in one of them breaks the UI):
-      # always updated together, majors included. Listed first, so it takes precedence over the group below.
+      # always updated together, majors included.
       mantine:
         patterns: ['@mantine/*']
       minor-and-patch:
         update-types: [minor, patch]
+        # Dependabot puts a dependency in the most specific matching group (not the first one listed), and it
+        # considers this group more specific than `mantine`: without the exclusion Mantine majors would end up
+        # in a separate PR per package.
+        exclude-patterns: ['@mantine/*']
 
   # base image digest in the Dockerfile (security fixes of node:26-slim)
   - package-ecosystem: docker
