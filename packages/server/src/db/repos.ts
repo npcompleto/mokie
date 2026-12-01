@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxBodyBytes: 256 * 1024,
   noBackendFallback: 'notFound',
   maskHeaders: DEFAULT_MASKED_HEADERS,
+  ignoredPaths: [],
 };
 
 /** All persistence lives here; one instance per DB. */

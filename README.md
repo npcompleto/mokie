@@ -337,6 +337,11 @@ I valori degli header con credenziali (`Authorization`, `Proxy-Authorization`, `
 aiuta (`Bearer ***`, `sid=***; Path=/`). Solo il log è mascherato: richieste e risposte passano invariate. La lista si
 cambia da **Impostazioni** (vuota = nessun mascheramento); le richieste già registrate restano come sono. I body non
 vengono mascherati.
+
+Da **Impostazioni → Path esclusi dal log del traffico** si possono escludere dal log i path che non interessano, ad
+esempio i controlli di salute (`/__mokie/health`). Si usa la stessa sintassi dei path dei mock (`/orders/:id`,
+`/static/*`, `^/metrics`); la query string non conta. Le richieste escluse vengono servite normalmente, solo non vengono
+registrate né mostrate. Per default la lista è vuota.
 Da qualunque richiesta si può fare **"Crea mock"**: l'editor si apre precompilato con metodo, path (gli id diventano
 parametri, es. `/orders/123` → `/orders/:orderId`), risposta reale del backend e condizioni suggerite
 (parametri, query, header rilevanti, campi del body) da aggiungere con un clic.
