@@ -306,7 +306,7 @@ function DatasetEditor({
         </Group>
       </Group>
 
-      <Grid gutter="sm">
+      <Grid gap="sm">
         <Grid.Col span={{ base: 12, sm: 4 }}>
           <TextInput label="Nome" required value={d.name} onChange={(e) => set({ name: e.currentTarget.value })} placeholder="Clienti base" />
         </Grid.Col>
