@@ -14,7 +14,7 @@
     "test:coverage": "npm run test:coverage -w @mokie/server"
   },
   "devDependencies": {
-    "concurrently": "^9.0.0",
+    "concurrently": "^10.0.7",
     "typescript": "^7.0.2"
   }
 }
