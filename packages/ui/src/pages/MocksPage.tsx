@@ -94,7 +94,7 @@ export function MocksPage({ id }: { id?: string }) {
   };
 
   return (
-    <Grid gutter="md">
+    <Grid gap="md">
       <Grid.Col span={{ base: 12, md: 4 }}>
         <Stack gap="sm">
           <Group justify="space-between">
