@@ -270,7 +270,8 @@ npm run typecheck""", lang='sh')}
     ['<code>MOKIE_ADMIN_ALLOWED_HOSTS</code>', '—', "Nomi host con cui si può aprire l'amministrazione, oltre a loopback, indirizzi IP e host dell'URL pubblico. Vedi <a href=\"#host-ammessi\">Host ammessi</a>."],
 ])}
 <p>Da <strong>Impostazioni</strong> nella UI si regolano anche il numero di richieste conservate nel traffico, la dimensione
-massima dei body salvati, gli <a href="traffico.html#header-mascherati">header mascherati</a> nel log e cosa rispondere
+massima dei body salvati, gli <a href="traffico.html#header-mascherati">header mascherati</a> nel log, i
+<a href="traffico.html#path-esclusi">path esclusi</a> dal log e cosa rispondere
 quando né un mock né un backend corrispondono (404 o 502).</p>
 {fig('impostazioni.png', 'Impostazioni: URL pubblico, conservazione del traffico, fallback, import ed export.')}
 
@@ -482,6 +483,18 @@ viene proposta la condizione <code>exists</code> invece di <code>equals</code>. 
 <p>Da <strong>Impostazioni</strong>: il numero massimo di richieste conservate (default 5000; le più vecchie vengono
 eliminate) e la dimensione massima dei body salvati (default 256 KB, oltre viene troncato). I body binari non vengono
 salvati, ne viene indicata solo la dimensione.</p>
+<h3 id="path-esclusi">Path esclusi<a class="anchor" href="#path-esclusi">#</a></h3>
+<p>Alcune chiamate arrivano di continuo e non interessano: i controlli di salute di Kubernetes o OpenShift su
+<code>/__mokie/health</code>, le metriche, i file statici. In <strong>Impostazioni → Path esclusi dal log del traffico</strong>
+si elencano i path da non registrare, uno per riga (si aggiungono con Invio), con la stessa sintassi dei path dei mock:</p>
+<ul>
+  <li><code>/__mokie/health</code>: path esatto (la barra finale è indifferente, la query string non conta);</li>
+  <li><code>/orders/:id</code>: un segmento qualsiasi;</li>
+  <li><code>/static/*</code>: tutto ciò che sta sotto <code>/static/</code>;</li>
+  <li><code>^/metrics</code>: espressione regolare.</li>
+</ul>
+<p>Le richieste escluse vengono servite come sempre (mock, backend, pagine di flusso): semplicemente non finiscono nel log,
+non compaiono in tempo reale e non occupano posto tra le richieste conservate. La lista è vuota per default.</p>
 {note('<p>Le chiamate all\'amministrazione (<code>/_admin/…</code>) non compaiono nel Traffico.</p>')}
 ''')
 

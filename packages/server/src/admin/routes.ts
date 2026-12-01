@@ -14,6 +14,7 @@ import type { Mokie } from '../app.ts';
 import { checkSyntax } from '../engine/sandbox.ts';
 import { validateTemplate } from '../engine/template.ts';
 import { trafficToMock } from '../traffic/toMock.ts';
+import { checkIgnoredPath } from '../traffic/ignore.ts';
 import { isTextual } from '../engine/request.ts';
 
 class HttpError extends Error {
@@ -77,6 +78,20 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         noBackendFallback: z.enum(['notFound', 'badGateway']).optional(),
         maskHeaders: z
           .array(z.string().trim().toLowerCase().regex(/^[!#$%&'*+.^_`|~0-9a-z-]+$/, 'nome di header non valido'))
+          .max(100)
+          .transform((l) => [...new Set(l)])
+          .optional(),
+        ignoredPaths: z
+          .array(
+            z
+              .string()
+              .trim()
+              .min(1)
+              .superRefine((v, ctx) => {
+                const err = checkIgnoredPath(v);
+                if (err) ctx.addIssue({ code: 'custom', message: `${v}: ${err}` });
+              }),
+          )
           .max(100)
           .transform((l) => [...new Set(l)])
           .optional(),

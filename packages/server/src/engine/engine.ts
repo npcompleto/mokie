@@ -11,6 +11,7 @@ import { forward, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts
 import { flattenHeaders, isTextual, parseBody, toMokieRequest } from './request.ts';
 import { runScript } from './sandbox.ts';
 import { maskHeaders } from '../traffic/mask.ts';
+import { isIgnoredPath } from '../traffic/ignore.ts';
 import { render, type TemplateContext } from './template.ts';
 import type { IncomingReq, MokieRequest, OutgoingRes } from './types.ts';
 
@@ -88,7 +89,9 @@ export class Engine {
         note: (e as Error).message,
       };
     }
-    this.record(req, res, performance.now() - started, settings.trafficRetention, settings.maxBodyBytes, settings.maskHeaders);
+    if (!isIgnoredPath(req.path, settings.ignoredPaths)) {
+      this.record(req, res, performance.now() - started, settings.trafficRetention, settings.maxBodyBytes, settings.maskHeaders);
+    }
     return res;
   }
 

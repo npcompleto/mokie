@@ -85,6 +85,17 @@ export function SettingsPage() {
               splitChars={[',', ' ']}
               clearable
             />
+            <TagsInput
+              label="Path esclusi dal log del traffico"
+              description="Le richieste su questi path vengono servite normalmente (mock, backend, flussi) ma non compaiono nel traffico. Stessa sintassi dei path dei mock: /__mokie/health, /orders/:id, /static/*, ^/metrics."
+              className="mono"
+              placeholder="aggiungi un path e premi Invio"
+              value={s.ignoredPaths}
+              onChange={(v) => setS({ ...s, ignoredPaths: v.map((p) => p.trim()).filter(Boolean) })}
+              // regexes may contain commas and spaces ({1,3}): one path per Enter
+              splitChars={[]}
+              clearable
+            />
             <Group justify="flex-end">
               <Button onClick={() => attempt(() => api.saveSettings(s), 'Impostazioni salvate')}>Salva</Button>
             </Group>

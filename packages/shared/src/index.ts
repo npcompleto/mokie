@@ -224,6 +224,8 @@ export type Settings = {
   noBackendFallback: 'notFound' | 'badGateway';
   /** headers whose values are masked in the traffic log (lower-case names); requests are forwarded unchanged */
   maskHeaders: string[];
+  /** requests on these paths (mock path syntax) are served normally but not recorded in the traffic log */
+  ignoredPaths: string[];
 };
 
 export const ExportBundleSchema = z.object({
