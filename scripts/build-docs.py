@@ -356,6 +356,7 @@ sono contenuti arbitrari e, sulla stessa origine, potrebbero usare la sessione d
       - { name: MOKIE_ADMIN_ALLOWED_HOSTS, value: "mokie-admin.apps.example.com" }
     ports: [{ name: http, containerPort: 8080 }]               # 9090 non va esposta
   - name: oauth-proxy
+    image: registry.redhat.io/openshift4/ose-oauth-proxy-rhel9:v4.19   # stessa minor del cluster
     args:
       - --provider=openshift
       - --upstream=http://127.0.0.1:9090
@@ -364,7 +365,14 @@ sono contenuti arbitrari e, sulla stessa origine, potrebbero usare la sessione d
       # ... service account, cookie secret, regole di accesso
     ports: [{ name: proxy, containerPort: 4180 }]""", title='deployment.yaml (estratto)')}
 <p>Due route: <code>mokie.apps.example.com</code> → porta 8080 (mock, proxy, flussi) e
-<code>mokie-admin.apps.example.com</code> → porta 4180 del proxy. Per un accesso occasionale senza proxy basta
+<code>mokie-admin.apps.example.com</code> → porta 4180 del proxy.</p>
+<p>L'immagine di oauth-proxy va tenuta allineata al cluster (qui OpenShift 4.19; dalla 4.15 è la variante
+<code>-rhel9</code>): la versione minor uguale a quella di OpenShift è l'unica combinazione supportata da Red Hat, e le
+versioni vecchie come <code>ose-oauth-proxy:v4.14</code> non ricevono più tutte le correzioni di sicurezza. Il tag segue le
+z-stream, quindi un riavvio del pod con <code>imagePullPolicy: Always</code> prende l'ultima build; lo stato di sicurezza di
+ogni build è nel <a href="https://catalog.redhat.com/software/containers/openshift4/ose-oauth-proxy-rhel9/652809b7ad45c632d2163eed">Red Hat
+Ecosystem Catalog</a>. Quando aggiorni il cluster, aggiorna anche il tag.</p>
+<p>Per un accesso occasionale senza proxy basta
 <code>oc port-forward deploy/mokie 9090:9090</code> e aprire <code>http://localhost:9090/_admin/</code>.</p>
 ''')
 
