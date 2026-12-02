@@ -7,7 +7,7 @@ import type { Bus } from '../traffic/bus.ts';
 import { FLOW_PREFIX, FlowService } from '../flows/service.ts';
 import { applyEffects } from './effects.ts';
 import { evaluateMock, findMock, type MockEvaluation } from './matcher.ts';
-import { forward, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts';
+import { forward, isCertError, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts';
 import { flattenHeaders, isTextual, parseBody, toMokieRequest } from './request.ts';
 import { runScript } from './sandbox.ts';
 import { maskHeaders } from '../traffic/mask.ts';
@@ -134,7 +134,16 @@ export class Engine {
       return {
         status: 502,
         headers: { 'content-type': 'application/json' },
-        body: Buffer.from(JSON.stringify({ mokie: 'backend non raggiungibile', backend: backend.baseUrl, error: (e as Error).message })),
+        body: Buffer.from(
+          JSON.stringify({
+            mokie: 'backend non raggiungibile',
+            backend: backend.baseUrl,
+            error: (e as Error).message,
+            ...(isCertError(e) && !backend.insecureTls
+              ? { hint: `certificato del backend non verificabile: se è un ambiente di test con un certificato self-signed, attiva "Ignora gli errori del certificato TLS" sul backend "${backend.name}"` }
+              : {}),
+          }),
+        ),
         source: 'error',
         backendId: backend.id,
         note: `backend error: ${(e as Error).message}`,

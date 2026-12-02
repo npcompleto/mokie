@@ -112,4 +112,7 @@ export const migrations: string[] = [
   ALTER TABLE mocks ADD COLUMN mode TEXT NOT NULL DEFAULT 'replace';
   ALTER TABLE mocks ADD COLUMN enrich TEXT NOT NULL DEFAULT '{}';
   `,
+  /* 4: backends with self-signed certificates */ `
+  ALTER TABLE backends ADD COLUMN insecure_tls INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

@@ -15,6 +15,7 @@ const EMPTY: BackendInput = {
   enabled: true,
   priority: 0,
   headersOverride: {},
+  insecureTls: false,
 };
 
 export function BackendsPage() {
@@ -68,7 +69,14 @@ export function BackendsPage() {
                   </Text>
                 )}
               </Table.Td>
-              <Table.Td ff="monospace">{b.baseUrl}</Table.Td>
+              <Table.Td ff="monospace">
+                {b.baseUrl}
+                {b.insecureTls && b.baseUrl.startsWith('https:') && (
+                  <Badge color="orange" variant="light" size="sm" ml={6} title="Il certificato del backend non viene verificato">
+                    TLS non verificato
+                  </Badge>
+                )}
+              </Table.Td>
               <Table.Td>
                 <Switch
                   size="xs"
@@ -141,6 +149,15 @@ export function BackendsPage() {
                 label="Rimuovi il prefisso prima di inoltrare (es. /api/users → /users)"
                 checked={edit.form.stripPrefix}
                 onChange={(e) => set({ stripPrefix: e.currentTarget.checked })}
+              />
+            )}
+            {edit.form.baseUrl.trim().toLowerCase().startsWith('https:') && (
+              <Switch
+                color="orange"
+                label="Ignora gli errori del certificato TLS"
+                description="Accetta certificati self-signed, scaduti o di un altro host. Solo per ambienti di test: la connessione resta cifrata ma non è più verificato con chi si parla."
+                checked={edit.form.insecureTls}
+                onChange={(e) => set({ insecureTls: e.currentTarget.checked })}
               />
             )}
             <div>

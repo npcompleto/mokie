@@ -104,7 +104,25 @@ function requestRawHeaders(inReq: IncomingReq): string[] {
   return out;
 }
 
-const agents = { http: new http.Agent({ keepAlive: true }), https: new https.Agent({ keepAlive: true }) };
+const agents = {
+  http: new http.Agent({ keepAlive: true }),
+  https: new https.Agent({ keepAlive: true }),
+  /** backends with `insecureTls`: own pool, so a connection that skipped verification is never reused for the others */
+  httpsInsecure: new https.Agent({ keepAlive: true, rejectUnauthorized: false }),
+};
+
+/** Certificate verification errors (Node/OpenSSL codes): the 502 then suggests the backend option. */
+const CERT_ERRORS = new Set([
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+]);
+export const isCertError = (e: unknown) => CERT_ERRORS.has((e as { code?: string })?.code ?? '');
 
 /**
  * Forward a request to the backend, changing nothing but `Host` (pointed at the backend) and the `X-Forwarded-*`
@@ -152,7 +170,8 @@ export async function forward(
         path: pathOnBackend,
         headers: raw,
         setHost: false,
-        agent: isHttps ? agents.https : agents.http,
+        agent: isHttps ? (backend.insecureTls ? agents.httpsInsecure : agents.https) : agents.http,
+        ...(isHttps && backend.insecureTls ? { rejectUnauthorized: false } : {}),
         insecureHTTPParser: true,
       },
       (res) => {

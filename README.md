@@ -220,6 +220,12 @@ Ogni richiesta senza un mock attivo viene inoltrata così com'è al backend corr
 poi per prefisso di path più lungo (con rimozione del prefisso opzionale). Se nessun backend corrisponde si risponde 404 o 502
 (configurabile).
 
+I backend `https://` vengono verificati come in un browser: un certificato self-signed, scaduto o di un altro host
+fa rispondere 502 con un suggerimento. Per un ambiente di test si può attivare **Ignora gli errori del certificato TLS**
+sul backend (`insecureTls` nelle API e nell'export): la connessione resta cifrata, ma non si verifica più con chi si parla.
+Se il backend usa una CA interna, l'alternativa più sicura è farla conoscere a Mokie con la variabile standard di Node
+`NODE_EXTRA_CA_CERTS=/percorso/ca.pem`, che vale per tutti i backend e lascia attiva la verifica.
+
 ### Mock
 Un mock è definito da **metodo + path** (`/orders/:id`, `/files/*`, oppure una regex che inizia con `^`), da
 **condizioni** di attivazione (tutte in AND oppure almeno una in OR) e da una **risposta**.

@@ -120,6 +120,8 @@ export const BackendInputSchema = z.object({
   enabled: z.boolean().default(true),
   priority: z.number().int().default(0),
   headersOverride: z.record(z.string(), z.string()).default({}),
+  /** https backends: accept any certificate (self-signed, expired, other host name). Test environments only. */
+  insecureTls: z.boolean().default(false),
 });
 export type BackendInput = z.infer<typeof BackendInputSchema>;
 export type Backend = BackendInput & { id: number };
