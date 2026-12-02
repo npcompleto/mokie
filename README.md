@@ -73,6 +73,8 @@ base e GitHub Actions.
 | `MOKIE_ADMIN_PORT` | — | porta separata per UI e API di amministrazione ([dettagli](#proteggere-lamministrazione)); se non impostata tutto resta su `MOKIE_PORT` |
 | `MOKIE_ADMIN_HOST` | `127.0.0.1` | interfaccia di ascolto della porta admin (solo con `MOKIE_ADMIN_PORT`) |
 | `MOKIE_ADMIN_ALLOWED_HOSTS` | — | nomi host con cui si può aprire l'amministrazione, oltre a loopback, IP e host dell'URL pubblico ([dettagli](#host-e-origini-ammessi)) |
+| `MOKIE_TLS_CERT` | — | certificato in formato PEM (con l'eventuale catena): la porta `MOKIE_PORT` risponde in HTTPS ([dettagli](#https)) |
+| `MOKIE_TLS_KEY` | — | chiave privata PEM del certificato; va impostata insieme a `MOKIE_TLS_CERT` |
 
 Per provare subito il flusso di pagamento: **Impostazioni → Importa** `examples/payment-flow.json`.
 
@@ -212,6 +214,65 @@ services:
       - MOKIE_ADMIN_PORT=9090
       - MOKIE_ADMIN_HOST=0.0.0.0
 ```
+
+## HTTPS
+
+Per default Mokie risponde in HTTP e l'HTTPS si termina davanti (Route OpenShift `edge`, ingress, nginx…). Per avere
+il traffico cifrato fino a Mokie, ad esempio con una Route `reencrypt` o `passthrough`, basta indicare certificato e chiave:
+
+```bash
+MOKIE_TLS_CERT=/etc/tls/tls.crt MOKIE_TLS_KEY=/etc/tls/tls.key npm start
+```
+
+- In HTTPS risponde la porta `MOKIE_PORT`, cioè mock, proxy, pagine di flusso e, se non c'è una porta separata,
+  l'amministrazione. Sulla stessa porta non si accetta più HTTP in chiaro.
+- La porta separata `MOKIE_ADMIN_PORT` resta in HTTP: è pensata per il loopback del pod, dietro oauth-proxy o un
+  `port-forward`. Gli URL generati dall'amministrazione (pulsante **Chiama**, sessioni di prova) usano comunque `https://`.
+- Certificato e chiave vengono controllati all'avvio: file mancanti, PEM non valido o una chiave che non corrisponde al
+  certificato fermano Mokie con un errore.
+- **Rinnovo senza riavvio.** Mokie controlla i file ogni minuto e, se cambiano, carica il nuovo certificato per le nuove
+  connessioni. Se la nuova coppia non è valida (per esempio è stata letta a metà aggiornamento) resta in uso quella
+  precedente e Mokie riprova al controllo successivo.
+- Verso i backend non cambia niente: chiamano Mokie in HTTPS, Mokie aggiunge `X-Forwarded-Proto: https`.
+
+**OpenShift con i serving certificate.** OpenShift genera un certificato per il Service, firmato dalla CA del cluster, e
+lo rinnova da solo; il router si fida già di quella CA, quindi la Route `reencrypt` non ha bisogno di altro.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: mokie
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: mokie-tls   # crea il Secret con tls.crt e tls.key
+spec:
+  ports: [{ name: https, port: 8443, targetPort: 8443 }]
+---
+# nel Deployment
+containers:
+  - name: mokie
+    env:
+      - { name: MOKIE_PORT, value: "8443" }
+      - { name: MOKIE_TLS_CERT, value: /etc/tls/tls.crt }
+      - { name: MOKIE_TLS_KEY, value: /etc/tls/tls.key }
+      - { name: MOKIE_PUBLIC_URL, value: "https://mokie.apps.example.com" }
+    volumeMounts: [{ name: tls, mountPath: /etc/tls, readOnly: true }]
+volumes:
+  - { name: tls, secret: { secretName: mokie-tls } }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mokie
+spec:
+  host: mokie.apps.example.com
+  to: { kind: Service, name: mokie }
+  port: { targetPort: https }
+  tls: { termination: reencrypt, insecureEdgeTerminationPolicy: Redirect }
+```
+
+I client esterni vedono il certificato del router; quello del Service serve solo tra router e pod. Con una Route
+`passthrough` invece i client vedono direttamente il certificato di Mokie, che deve quindi valere per il nome pubblico.
 
 ## Concetti
 

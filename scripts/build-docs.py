@@ -268,6 +268,8 @@ npm run typecheck""", lang='sh')}
     ['<code>MOKIE_ADMIN_PORT</code>', '—', 'Porta separata per la UI e le API di amministrazione. Vedi <a href="#porta-admin">Porta di amministrazione separata</a>.'],
     ['<code>MOKIE_ADMIN_HOST</code>', '<code>127.0.0.1</code>', 'Interfaccia della porta di amministrazione (solo con <code>MOKIE_ADMIN_PORT</code>).'],
     ['<code>MOKIE_ADMIN_ALLOWED_HOSTS</code>', '—', "Nomi host con cui si può aprire l'amministrazione, oltre a loopback, indirizzi IP e host dell'URL pubblico. Vedi <a href=\"#host-ammessi\">Host ammessi</a>."],
+    ['<code>MOKIE_TLS_CERT</code>', '—', 'Certificato PEM (con l\'eventuale catena): la porta <code>MOKIE_PORT</code> risponde in HTTPS. Vedi <a href="#https">HTTPS</a>.'],
+    ['<code>MOKIE_TLS_KEY</code>', '—', 'Chiave privata PEM del certificato; va impostata insieme a <code>MOKIE_TLS_CERT</code>.'],
 ])}
 <p>Da <strong>Impostazioni</strong> nella UI si regolano anche il numero di richieste conservate nel traffico, la dimensione
 massima dei body salvati, gli <a href="traffico.html#header-mascherati">header mascherati</a> nel log, i
@@ -366,6 +368,57 @@ sono contenuti arbitrari e, sulla stessa origine, potrebbero usare la sessione d
 <p>Due route: <code>mokie.apps.example.com</code> → porta 8080 (mock, proxy, flussi) e
 <code>mokie-admin.apps.example.com</code> → porta 4180 del proxy. Per un accesso occasionale senza proxy basta
 <code>oc port-forward deploy/mokie 9090:9090</code> e aprire <code>http://localhost:9090/_admin/</code>.</p>
+{h2('https', 'HTTPS')}
+<p>Per default Mokie risponde in HTTP e l'HTTPS si termina davanti (Route OpenShift <code>edge</code>, ingress, nginx…).
+Per avere il traffico cifrato fino a Mokie, ad esempio con una Route <code>reencrypt</code> o <code>passthrough</code>, basta
+indicare certificato e chiave in formato PEM:</p>
+{code("MOKIE_TLS_CERT=/etc/tls/tls.crt MOKIE_TLS_KEY=/etc/tls/tls.key npm start", title='shell')}
+<ul>
+  <li>In HTTPS risponde la porta <code>MOKIE_PORT</code>: mock, proxy, pagine di flusso e, se non c'è una porta separata,
+  l'amministrazione. Sulla stessa porta non si accetta più HTTP in chiaro.</li>
+  <li>La porta separata <code>MOKIE_ADMIN_PORT</code> resta in HTTP: è pensata per il loopback del pod, dietro oauth-proxy o
+  un <code>port-forward</code>. Gli URL generati dall'amministrazione usano comunque <code>https://</code>.</li>
+  <li>Certificato e chiave vengono controllati all'avvio: file mancanti, PEM non valido o una chiave che non corrisponde
+  al certificato fermano Mokie con un errore.</li>
+  <li><strong>Rinnovo senza riavvio.</strong> Mokie controlla i file ogni minuto e, se cambiano, usa il nuovo certificato
+  per le nuove connessioni. Se la nuova coppia non è valida (letta a metà aggiornamento) resta in uso quella precedente.</li>
+  <li>Verso i backend non cambia niente, a parte <code>X-Forwarded-Proto: https</code>.</li>
+</ul>
+{h3('https-openshift', 'OpenShift con i serving certificate')}
+<p>OpenShift genera un certificato per il Service, firmato dalla CA del cluster, e lo rinnova da solo. Il router si fida
+già di quella CA, quindi la Route <code>reencrypt</code> non ha bisogno di altro.</p>
+{code("""apiVersion: v1
+kind: Service
+metadata:
+  name: mokie
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: mokie-tls   # Secret con tls.crt e tls.key
+spec:
+  ports: [{ name: https, port: 8443, targetPort: 8443 }]
+---
+# nel Deployment
+containers:
+  - name: mokie
+    env:
+      - { name: MOKIE_PORT, value: "8443" }
+      - { name: MOKIE_TLS_CERT, value: /etc/tls/tls.crt }
+      - { name: MOKIE_TLS_KEY, value: /etc/tls/tls.key }
+      - { name: MOKIE_PUBLIC_URL, value: "https://mokie.apps.example.com" }
+    volumeMounts: [{ name: tls, mountPath: /etc/tls, readOnly: true }]
+volumes:
+  - { name: tls, secret: { secretName: mokie-tls } }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mokie
+spec:
+  host: mokie.apps.example.com
+  to: { kind: Service, name: mokie }
+  port: { targetPort: https }
+  tls: { termination: reencrypt, insecureEdgeTerminationPolicy: Redirect }""", title='service, deployment, route')}
+<p>I client esterni vedono il certificato del router; quello del Service serve solo tra router e pod. Con una Route
+<code>passthrough</code> i client vedono direttamente il certificato di Mokie, che deve quindi valere per il nome pubblico.</p>
 ''')
 
 # =====================================================================================================

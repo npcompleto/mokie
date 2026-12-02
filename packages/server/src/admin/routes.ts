@@ -56,6 +56,9 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     if (m.config.adminPort !== undefined && hp && Number(hp[2]) === m.config.adminPort) return `${hp[1]}:${m.config.port}`;
     return host;
   };
+  /** Scheme of the mock port: the admin request's own, unless the admin is on its separate (plain HTTP) port. */
+  const mockProto = (req: FastifyRequest): 'http' | 'https' =>
+    m.config.adminPort === undefined ? (req.protocol as 'http' | 'https') : m.config.tls ? 'https' : 'http';
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message, details: err.details });
@@ -224,7 +227,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     // same host the admin is reached on: generated flow URLs are then directly openable
     headers.host ??= mockHost(req);
     const started = performance.now();
-    const out = await engine.handle({ method: r.method.toUpperCase(), url: r.url, headers, rawBody: Buffer.from(r.body), remoteAddress: req.ip });
+    const out = await engine.handle({ method: r.method.toUpperCase(), url: r.url, headers, rawBody: Buffer.from(r.body), remoteAddress: req.ip, protocol: mockProto(req) });
     const resHeaders: Record<string, string> = {};
     for (const [k, v] of Object.entries(out.headers)) resHeaders[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : String(v);
     const buf = out.logBody ?? out.body;
@@ -331,7 +334,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   app.post('/api/flow-pages/:id/sessions', async (req) => {
     const page = found(repos.getFlowPage(idParam(req.params)), 'Pagina');
     const { context } = body(z.object({ context: z.record(z.string(), z.unknown()).default({}) }), req.body ?? {});
-    const base = repos.getSettings().publicUrl || `${req.protocol}://${mockHost(req)}`;
+    const base = repos.getSettings().publicUrl || `${mockProto(req)}://${mockHost(req)}`;
     return engine.flows.createSession(page.slug, context, base.replace(/\/+$/, ''));
   });
   app.get('/api/flow-sessions', async () => repos.listSessions());

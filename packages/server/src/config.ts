@@ -25,6 +25,11 @@ export type MokieConfig = {
   uiDir: string;
   /** default public base URL for flow pages (overridable from the UI settings) */
   publicUrl: string;
+  /**
+   * HTTPS on the main port (mocks, proxy, flows and the admin under /_admin/ when it shares the port). A separate
+   * admin port stays plain HTTP: it is meant for loopback, behind an auth proxy or a port-forward.
+   */
+  tls?: { certFile: string; keyFile: string };
 };
 
 function parsePort(name: string, value: string): number {
@@ -39,6 +44,11 @@ export function loadConfig(env = process.env): MokieConfig {
   if (adminPort !== undefined && adminPort !== 0 && adminPort === port) {
     throw new Error(`MOKIE_ADMIN_PORT (${adminPort}) deve essere diversa da MOKIE_PORT; per usare una sola porta non impostarla`);
   }
+  const certFile = env.MOKIE_TLS_CERT?.trim();
+  const keyFile = env.MOKIE_TLS_KEY?.trim();
+  if (!certFile !== !keyFile) {
+    throw new Error('MOKIE_TLS_CERT e MOKIE_TLS_KEY vanno impostate insieme (certificato e chiave privata, in formato PEM)');
+  }
   return {
     port,
     // loopback by default (IPv4 + IPv6); the container image sets MOKIE_HOST=0.0.0.0
@@ -52,5 +62,6 @@ export function loadConfig(env = process.env): MokieConfig {
     dbPath: env.MOKIE_DB_PATH ? resolve(env.MOKIE_DB_PATH) : new URL('../../../data/mokie.db', import.meta.url).pathname,
     uiDir: resolve(env.MOKIE_UI_DIR ?? new URL('../../ui/dist', import.meta.url).pathname),
     publicUrl: env.MOKIE_PUBLIC_URL ?? '',
+    tls: certFile && keyFile ? { certFile: resolve(certFile), keyFile: resolve(keyFile) } : undefined,
   };
 }

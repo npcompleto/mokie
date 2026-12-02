@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
+import type { Server as HttpsServer } from 'node:https';
 import { openDb } from './db/index.ts';
 import { Repos } from './db/repos.ts';
 import { StateStore } from './state/store.ts';
@@ -10,6 +11,7 @@ import { TestData } from './testdata/datasets.ts';
 import { registerAdminRoutes } from './admin/routes.ts';
 import { hostnameOf, installAdminGuard } from './admin/guard.ts';
 import { ADMIN_PREFIX, type MokieConfig } from './config.ts';
+import { readTls, watchTls, type TlsMaterial } from './tls.ts';
 
 export type Mokie = {
   config: MokieConfig;
@@ -27,8 +29,15 @@ export type Mokie = {
 
 const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
-const newServer = () =>
-  Fastify({ logger: false, bodyLimit: 50 * 1024 * 1024, exposeHeadRoutes: false, routerOptions: { maxParamLength: 2048 } });
+/** A Fastify server, HTTPS when `tls` is given (typed as the HTTP instance: routes and hooks are the same). */
+const newServer = (tls?: TlsMaterial) =>
+  Fastify({
+    logger: false,
+    bodyLimit: 50 * 1024 * 1024,
+    exposeHeadRoutes: false,
+    routerOptions: { maxParamLength: 2048 },
+    ...(tls ? { https: { cert: tls.cert, key: tls.key } } : {}),
+  }) as unknown as FastifyInstance;
 
 export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const db = openDb(config.dbPath);
@@ -41,9 +50,13 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const testData = new TestData(repos, state);
   testData.loadOnStart();
 
-  const app = newServer();
+  // read (and checked) before anything listens: a bad certificate stops the start with a clear error
+  const tls = config.tls ? readTls(config.tls) : undefined;
+  const app = newServer(tls);
   const separateAdmin = config.adminPort !== undefined;
+  // a separate admin port stays HTTP (loopback, behind an auth proxy or a port-forward)
   const adminApp = separateAdmin ? newServer() : app;
+  const stopTlsWatch = config.tls && tls ? watchTls(config.tls, tls, () => [app.server as unknown as HttpsServer]) : () => {};
   const mokie: Mokie = {
     config,
     repos,
@@ -54,6 +67,7 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
     app,
     adminApp,
     close: async () => {
+      stopTlsWatch();
       await app.close();
       if (separateAdmin) await adminApp.close();
       db.close();
