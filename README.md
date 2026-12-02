@@ -61,7 +61,12 @@ stessi tag. Per attivare Docker Hub, in *Settings → Secrets and variables → 
 - secret `DOCKERHUB_TOKEN`: un [access token](https://app.docker.com/settings/personal-access-tokens) con permesso
   *Read & Write* (non la password).
 
-Senza la variabile `DOCKERHUB_REPO` la pubblicazione su Docker Hub viene saltata. Dependabot propone ogni settimana gli aggiornamenti di dipendenze npm, immagine
+Senza la variabile `DOCKERHUB_REPO` la pubblicazione su Docker Hub viene saltata.
+
+**Release.** Sui tag `v*`, quando test, immagine, Trivy e pubblicazione sono tutti verdi, la CI crea la release su
+GitHub: i comandi `docker pull` della versione e l'elenco delle PR dall'ultimo tag. Se il tag è annotato, il suo messaggio
+apre le note (`git tag -a v0.5.0 -m "…"`); un tag con suffisso (`v1.0.0-rc.1`) diventa una pre-release. Se un job
+fallisce la release non viene creata; se esiste già (scritta a mano o rilancio della CI) non viene toccata. Dependabot propone ogni settimana gli aggiornamenti di dipendenze npm, immagine
 base e GitHub Actions.
 
 | Variabile | Default | Significato |

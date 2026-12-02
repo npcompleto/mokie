@@ -131,3 +131,49 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+
+  # Tags v*: once tests, image build, Trivy gate and push are all green, publish the GitHub release.
+  release:
+    name: GitHub release
+    needs: [test, image]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      GHCR_IMAGE: ghcr.io/${{ github.repository }}
+      DOCKERHUB_REPO: ${{ vars.DOCKERHUB_REPO }}
+    steps:
+      - name: Create release
+        run: |
+          set -euo pipefail
+          # re-run, or a release already written by hand: leave it as it is
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::La release $TAG esiste già: nessuna modifica"
+            exit 0
+          fi
+          version="${TAG#v}"
+          # v1.2.0-rc.1 → prerelease, and it does not become "latest"
+          if [[ "$version" == *-* ]]; then kind=(--prerelease --latest=false); else kind=(--latest); fi
+
+          {
+            # the annotated tag message (git tag -a vX.Y.Z -m "…") opens the notes, unless it is just the title
+            ref=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG")
+            if [[ $(jq -r .object.type <<<"$ref") == tag ]]; then
+              msg=$(gh api "repos/$GH_REPO/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message)
+              msg="${msg%$'\n'}"
+              if [[ -n "$msg" && "$msg" != "Mokie $TAG" && "$msg" != "$TAG" ]]; then printf '%s\n\n' "$msg"; fi
+            fi
+            echo '## Immagini'
+            echo
+            echo '```bash'
+            echo "docker pull $GHCR_IMAGE:$version"
+            if [[ -n "$DOCKERHUB_REPO" ]]; then echo "docker pull $DOCKERHUB_REPO:$version"; fi
+            echo '```'
+          } > notes.md
+
+          gh release create "$TAG" --verify-tag --title "Mokie $TAG" --notes-file notes.md --generate-notes "${kind[@]}"
+          echo "::notice::Release $TAG pubblicata"
