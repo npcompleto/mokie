@@ -700,7 +700,7 @@ function MockTester({ mockId, form, dirty }: { mockId: number | null; form: Mock
               ))}
             </Table.Tbody>
           </Table>
-          <CodeEditor readOnly height="auto" value={prettyBody(callRes.body, callRes.headers['content-type']) || '(body vuoto)'} />
+          <CodeEditor readOnly height="auto" value={prettyBody(callRes.body, Object.entries(callRes.headers).find(([k]) => k.toLowerCase() === 'content-type')?.[1]) || '(body vuoto)'} />
         </Stack>
       )}
       {res && (

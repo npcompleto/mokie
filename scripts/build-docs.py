@@ -650,7 +650,7 @@ page(5, 'Funzionalità', 'La risposta di un mock è un template Handlebars: può
 {table(['Campo', 'Significato'], [
     ['Status', 'Codice HTTP (100–599).'],
     ['Ritardo (ms)', 'Attesa prima di rispondere: utile per simulare backend lenti e timeout.'],
-    ['Header', 'Nome e valore; i valori accettano template.'],
+    ['Header', 'Nome e valore; i valori accettano template. Il nome arriva al client esattamente come scritto (<code>personId</code> resta <code>personId</code>). <code>Content-Length</code> è calcolato da Mokie; senza <code>Content-Type</code> si usa <code>application/octet-stream</code>.'],
     ['Body', 'Template Handlebars. Nessun escaping HTML: quello che scrivi è quello che esce.'],
 ])}
 {code("""{
@@ -1044,7 +1044,7 @@ page(10, 'Funzionalità', 'Per i casi che le condizioni e i template non coprono
     ['<code>state.find(p, criterio)</code> <code>.filter(p, criterio)</code>', 'Primo / tutti gli elementi che corrispondono.'],
     ['<code>state.pull(p, criterio)</code> <code>.update(p, criterio, modifiche)</code>', 'Toglie / modifica gli elementi che corrispondono; restituiscono quanti.'],
     ['<code>respond(status, body, headers?)</code>', 'Costruisce la risposta.'],
-    ['<code>await forward({ method?, path?, headers?, body? })</code>', 'Chiama il backend (con eventuali modifiche) e restituisce <code>{ status, headers, body }</code>, con il body già decodificato.'],
+    ['<code>await forward({ method?, path?, headers?, body? })</code>', 'Chiama il backend (con eventuali modifiche) e restituisce <code>{ status, headers, body }</code>, con il body già decodificato. Gli header hanno i nomi inviati dal backend ma si leggono senza badare a maiuscole/minuscole (<code>res.headers[\'content-type\']</code>); restituendo <code>res</code> i nomi arrivano al client invariati.'],
     ['<code>pass()</code>', 'Rinuncia al mock.'],
     ['<code>backend</code>', 'In modalità <a href="arricchimento.html">arricchisci</a>: la risposta del backend, modificabile.'],
     ['<code>flow.url(slug, ctx)</code>', 'Crea una sessione di <a href="flussi.html">pagina di flusso</a> e ne restituisce l\'URL.'],

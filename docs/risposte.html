@@ -23,7 +23,7 @@
 <figure><img src="img/mock-risposta.png" alt="La tab Risposta: status, ritardo, header e body con template." loading="lazy"><figcaption>La tab Risposta: status, ritardo, header e body con template.</figcaption></figure>
 
 <h2 id="risposta">La risposta<a class="anchor" href="#risposta">#</a></h2>
-<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significato</th></tr></thead><tbody><tr><td>Status</td><td>Codice HTTP (100–599).</td></tr><tr><td>Ritardo (ms)</td><td>Attesa prima di rispondere: utile per simulare backend lenti e timeout.</td></tr><tr><td>Header</td><td>Nome e valore; i valori accettano template.</td></tr><tr><td>Body</td><td>Template Handlebars. Nessun escaping HTML: quello che scrivi è quello che esce.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Significato</th></tr></thead><tbody><tr><td>Status</td><td>Codice HTTP (100–599).</td></tr><tr><td>Ritardo (ms)</td><td>Attesa prima di rispondere: utile per simulare backend lenti e timeout.</td></tr><tr><td>Header</td><td>Nome e valore; i valori accettano template. Il nome arriva al client esattamente come scritto (<code>personId</code> resta <code>personId</code>). <code>Content-Length</code> è calcolato da Mokie; senza <code>Content-Type</code> si usa <code>application/octet-stream</code>.</td></tr><tr><td>Body</td><td>Template Handlebars. Nessun escaping HTML: quello che scrivi è quello che esce.</td></tr></tbody></table></div>
 <div class="codetitle">body</div><pre><code>{
   "id": "{{params.id}}",
   "customer": "{{headers.x-customer}}",

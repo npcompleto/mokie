@@ -7,7 +7,7 @@ import type { Bus } from '../traffic/bus.ts';
 import { FLOW_PREFIX, FlowService } from '../flows/service.ts';
 import { applyEffects } from './effects.ts';
 import { evaluateMock, findMock, type MockEvaluation } from './matcher.ts';
-import { forward, isCertError, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts';
+import { caseInsensitiveHeaders, forward, isCertError, rawFromEntries, rawToMap, selectBackend, setRaw, type ProxiedResponse } from './proxy.ts';
 import { flattenHeaders, isTextual, parseBody, toMokieRequest } from './request.ts';
 import { runScript } from './sandbox.ts';
 import { maskHeaders } from '../traffic/mask.ts';
@@ -32,6 +32,17 @@ export function deepMerge(a: unknown, b: unknown): unknown {
 }
 const stripRemove = (v: unknown): unknown =>
   isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '$remove').map(([k, x]) => [k, stripRemove(x)])) : v;
+/**
+ * A response built by Mokie (mock or script): header names go out exactly as written (`personId`, not `personid`),
+ * so it is sent as a raw header list like proxied responses. Content-Length always matches the body; framing headers
+ * and Content-Encoding (the body is never encoded) are not taken from the mock.
+ */
+function generated(status: number, headers: [string, unknown][], body: Buffer): Omit<OutgoingRes, 'source'> {
+  let raw = rawFromEntries(headers, ['content-length', 'content-encoding', 'transfer-encoding', 'connection', 'keep-alive']);
+  if (!raw.some((h, i) => i % 2 === 0 && h.toLowerCase() === 'content-type')) raw.push('Content-Type', 'application/octet-stream');
+  raw = setRaw(raw, 'Content-Length', String(body.length));
+  return { status, headers: rawToMap(raw), rawHeaders: raw, body, sendDate: true };
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Engine {
@@ -211,9 +222,8 @@ export class Engine {
       out = { ...this.enrichResponse(mock, ctx, upstream.res, upstream.original), ...base, backendId: upstream.backendId };
     } else {
       const spec = mock.response;
-      const headers: Record<string, string> = {};
-      for (const [k, v] of Object.entries(spec.headers ?? {})) headers[k.toLowerCase()] = render(v, ctx);
-      out = { status: spec.status, headers, body: Buffer.from(render(spec.body ?? '', ctx)), ...base };
+      const headers = Object.entries(spec.headers ?? {}).map(([k, v]): [string, string] => [k, render(v, ctx)]);
+      out = { ...generated(spec.status, headers, Buffer.from(render(spec.body ?? '', ctx))), ...base };
     }
     if (mock.response.delayMs) await sleep(mock.response.delayMs);
     out.note = out.note ? `${mock.name}: ${out.note}` : mock.name;
@@ -258,13 +268,7 @@ export class Engine {
       else raw = setRaw(raw, k, value);
     }
     raw = setRaw(raw, 'Content-Length', String(body.length));
-    const headers: Record<string, string | string[]> = {};
-    for (let i = 0; i < raw.length; i += 2) {
-      const k = raw[i].toLowerCase();
-      if (k === 'content-length') continue;
-      const cur = headers[k];
-      headers[k] = cur === undefined ? raw[i + 1] : Array.isArray(cur) ? [...cur, raw[i + 1]] : [cur, raw[i + 1]];
-    }
+    const headers = rawToMap(raw);
     const keep = mock.enrich.keepStatus;
     return {
       status: keep ? res.status : spec.status,
@@ -277,20 +281,16 @@ export class Engine {
   }
 
   private fromScriptResult(r: Record<string, unknown>): Omit<OutgoingRes, 'source'> {
-    const headers: Record<string, string> = {};
-    for (const [k, v] of Object.entries((r.headers as Record<string, unknown>) ?? {})) {
-      if (k.toLowerCase() === 'content-encoding' || k.toLowerCase() === 'content-length') continue;
-      headers[k.toLowerCase()] = String(v);
-    }
+    const headers = Object.entries((r.headers as Record<string, unknown>) ?? {});
     let body: Buffer;
     if (r.body === undefined || r.body === null) body = Buffer.alloc(0);
     else if (typeof r.body === 'string') body = Buffer.from(r.body);
     else if (Buffer.isBuffer(r.body)) body = r.body;
     else {
       body = Buffer.from(JSON.stringify(r.body));
-      if (!headers['content-type']) headers['content-type'] = 'application/json';
+      if (!headers.some(([k]) => k.toLowerCase() === 'content-type')) headers.push(['Content-Type', 'application/json']);
     }
-    return { status: Number(r.status) || 200, headers, body };
+    return generated(Number(r.status) || 200, headers, body);
   }
 
   /** API exposed to mock scripts. */
@@ -343,7 +343,8 @@ export class Engine {
         } catch {
           /* text */
         }
-        const { 'content-encoding': _ce, ...headers } = r.headers;
+        // names as the backend sent them (returning this response keeps them), readable in any case
+        const headers = caseInsensitiveHeaders(r.rawHeaders, ['content-encoding', 'content-length']);
         return { status: r.status, headers, body: parsed };
       },
       /** Give up on this mock and let the request go to the backend. */

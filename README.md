@@ -406,6 +406,9 @@ API: `req params query headers cookies body vars`, `state.get/set/merge/incr/pus
 `flow.url(slug, ctx)`, `template(str)`, `uuid()`, `sleep(ms)`, `console.log`.
 Se lo script non restituisce nulla viene usata la risposta definita nella tab "Risposta".
 
+I nomi degli header di mock e script arrivano al client esattamente come scritti (`personId` resta `personId`); gli
+header restituiti da `forward()` hanno i nomi del backend e si leggono senza badare a maiuscole/minuscole.
+
 > Gli script girano in `node:vm` con timeout: **non** è una sandbox di sicurezza. Mokie è uno strumento di sviluppo,
 > da non esporre su reti non fidate; se deve stare su un server condiviso, vedi
 > [Proteggere l'amministrazione](#proteggere-lamministrazione).
