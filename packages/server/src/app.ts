@@ -102,10 +102,10 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
           protocol: req.protocol as 'http' | 'https',
         });
         if (out.rawHeaders) {
-          // passthrough: write the backend's status line and headers exactly as received (Fastify would lower-case them)
+          // passthrough, enrich, mocks and scripts: header names exactly as received or written (Fastify would lower-case them)
           reply.hijack();
           const res = reply.raw;
-          res.sendDate = false;
+          res.sendDate = !!out.sendDate;
           res.writeHead(out.status, out.statusMessage || undefined, out.rawHeaders);
           res.end(req.method === 'HEAD' ? undefined : out.body);
           return reply;

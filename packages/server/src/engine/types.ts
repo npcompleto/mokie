@@ -40,6 +40,8 @@ export type OutgoingRes = {
   /** proxied responses: reason phrase and headers exactly as the backend sent them (sent as is to the client) */
   statusMessage?: string;
   rawHeaders?: string[];
+  /** add a Date header when sending `rawHeaders` (responses built by Mokie; proxied ones keep the backend's) */
+  sendDate?: boolean;
   /** decoded body for logging, when different from `body` (e.g. gzip) */
   logBody?: Buffer;
 };

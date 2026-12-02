@@ -87,6 +87,66 @@ export function setRaw(raw: string[], name: string, value: string): string[] {
   return out;
 }
 
+/**
+ * Raw header list from name → value pairs, names kept exactly as written (`personId` stays `personId`).
+ * Array values become repeated headers (e.g. several Set-Cookie); a name repeated with another case replaces the value
+ * and keeps the first spelling; `skip` (lower-case) names are left out.
+ */
+export function rawFromEntries(entries: Iterable<[string, unknown]>, skip: readonly string[] = []): string[] {
+  let raw: string[] = [];
+  for (const [name, v] of entries) {
+    if (v === undefined || v === null || skip.includes(name.toLowerCase())) continue;
+    if (Array.isArray(v)) {
+      raw = raw.filter((_, i, a) => (i % 2 === 0 ? a[i] : a[i - 1]).toLowerCase() !== name.toLowerCase());
+      for (const x of v) raw.push(name, String(x));
+    } else raw = setRaw(raw, name, String(v));
+  }
+  return raw;
+}
+
+/** Lower-cased map of a raw list (for logs, templates and lookups); repeated headers become arrays. */
+export function rawToMap(raw: string[], skip: readonly string[] = ['content-length']): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  for (let i = 0; i < raw.length; i += 2) {
+    const k = raw[i].toLowerCase();
+    if (skip.includes(k)) continue;
+    const cur = out[k];
+    out[k] = cur === undefined ? raw[i + 1] : Array.isArray(cur) ? [...cur, raw[i + 1]] : [cur, raw[i + 1]];
+  }
+  return out;
+}
+
+/**
+ * Headers object with the names as the backend sent them (iteration, JSON, returning it from a script keep the case),
+ * read case-insensitively: `h['content-type']` and `h['Content-Type']` both work.
+ */
+export function caseInsensitiveHeaders(raw: string[], skip: readonly string[] = []): Record<string, string | string[]> {
+  const target: Record<string, string | string[]> = {};
+  const names = new Map<string, string>();
+  for (let i = 0; i < raw.length; i += 2) {
+    const lower = raw[i].toLowerCase();
+    if (skip.includes(lower)) continue;
+    const name = names.get(lower) ?? raw[i];
+    names.set(lower, name);
+    const cur = target[name];
+    target[name] = cur === undefined ? raw[i + 1] : Array.isArray(cur) ? [...cur, raw[i + 1]] : [cur, raw[i + 1]];
+  }
+  const key = (p: string | symbol) => (typeof p === 'string' && !Object.hasOwn(target, p) ? names.get(p.toLowerCase()) ?? p : p);
+  return new Proxy(target, {
+    get: (t, p) => Reflect.get(t, key(p)),
+    has: (t, p) => Reflect.has(t, key(p)),
+    set: (t, p, v) => {
+      if (typeof p === 'string' && !names.has(p.toLowerCase())) names.set(p.toLowerCase(), p);
+      return Reflect.set(t, key(p), v);
+    },
+    deleteProperty: (t, p) => {
+      const k = key(p);
+      if (typeof p === 'string') names.delete(p.toLowerCase());
+      return Reflect.deleteProperty(t, k);
+    },
+  });
+}
+
 const getRaw = (raw: string[], name: string) => {
   const vals: string[] = [];
   for (let i = 0; i < raw.length; i += 2) if (raw[i].toLowerCase() === name) vals.push(raw[i + 1]);

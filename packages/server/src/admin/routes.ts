@@ -16,6 +16,7 @@ import { validateTemplate } from '../engine/template.ts';
 import { trafficToMock } from '../traffic/toMock.ts';
 import { checkIgnoredPath } from '../traffic/ignore.ts';
 import { isTextual } from '../engine/request.ts';
+const firstHeader = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 class HttpError extends Error {
   constructor(
@@ -226,15 +227,22 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     for (const [k, v] of Object.entries(r.headers)) headers[k.toLowerCase()] = v;
     // same host the admin is reached on: generated flow URLs are then directly openable
     headers.host ??= mockHost(req);
+    // names as typed in the UI go to the backend unchanged (`personId`, not `personid`)
+    const rawHeaders = Object.entries(r.headers).flat();
+    if (!Object.keys(r.headers).some((k) => k.toLowerCase() === 'host')) rawHeaders.unshift('Host', headers.host);
     const started = performance.now();
-    const out = await engine.handle({ method: r.method.toUpperCase(), url: r.url, headers, rawBody: Buffer.from(r.body), remoteAddress: req.ip, protocol: mockProto(req) });
+    const out = await engine.handle({ method: r.method.toUpperCase(), url: r.url, headers, rawHeaders, rawBody: Buffer.from(r.body), remoteAddress: req.ip, protocol: mockProto(req) });
+    // names as they go to the client (raw list when Mokie sends one), repeated headers joined
     const resHeaders: Record<string, string> = {};
-    for (const [k, v] of Object.entries(out.headers)) resHeaders[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : String(v);
+    const pairs: [string, string][] = out.rawHeaders
+      ? out.rawHeaders.flatMap((n, i, a) => (i % 2 === 0 ? [[n, a[i + 1]] as [string, string]] : []))
+      : Object.entries(out.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]);
+    for (const [k, v] of pairs) resHeaders[k] = resHeaders[k] === undefined ? v : `${resHeaders[k]}, ${v}`;
     const buf = out.logBody ?? out.body;
     return {
       status: out.status,
       headers: resHeaders,
-      body: isTextual(resHeaders['content-type']) ? buf.toString('utf8') : `[binary ${buf.length} bytes]`,
+      body: isTextual(firstHeader(out.headers['content-type'])) ? buf.toString('utf8') : `[binary ${buf.length} bytes]`,
       source: out.source,
       mockId: out.mockId ?? null,
       note: out.note ?? '',
