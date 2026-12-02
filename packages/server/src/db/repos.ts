@@ -60,6 +60,7 @@ export class Repos {
     enabled: !!r.enabled,
     priority: r.priority,
     headersOverride: parse(r.headers_override, {}),
+    insecureTls: !!r.insecure_tls,
   });
   listBackends(): Backend[] {
     return (this.db.prepare('SELECT * FROM backends ORDER BY priority DESC, id').all() as Row[]).map(this.toBackend);
@@ -71,18 +72,18 @@ export class Repos {
   createBackend(b: BackendInput): Backend {
     const r = this.db
       .prepare(
-        `INSERT INTO backends (name, base_url, match_type, match_value, strip_prefix, enabled, priority, headers_override)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO backends (name, base_url, match_type, match_value, strip_prefix, enabled, priority, headers_override, insecure_tls)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(b.name, b.baseUrl, b.matchType, b.matchValue, +b.stripPrefix, +b.enabled, b.priority, json(b.headersOverride));
+      .run(b.name, b.baseUrl, b.matchType, b.matchValue, +b.stripPrefix, +b.enabled, b.priority, json(b.headersOverride), +b.insecureTls);
     return this.getBackend(Number(r.lastInsertRowid))!;
   }
   updateBackend(id: number, b: BackendInput): Backend | undefined {
     this.db
       .prepare(
-        `UPDATE backends SET name=?, base_url=?, match_type=?, match_value=?, strip_prefix=?, enabled=?, priority=?, headers_override=? WHERE id=?`,
+        `UPDATE backends SET name=?, base_url=?, match_type=?, match_value=?, strip_prefix=?, enabled=?, priority=?, headers_override=?, insecure_tls=? WHERE id=?`,
       )
-      .run(b.name, b.baseUrl, b.matchType, b.matchValue, +b.stripPrefix, +b.enabled, b.priority, json(b.headersOverride), id);
+      .run(b.name, b.baseUrl, b.matchType, b.matchValue, +b.stripPrefix, +b.enabled, b.priority, json(b.headersOverride), +b.insecureTls, id);
     return this.getBackend(id);
   }
   deleteBackend(id: number) {

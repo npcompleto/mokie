@@ -443,6 +443,7 @@ backend principale e un servizio esterno su un altro prefisso.</p>
     ['<strong>Rimuovi prefisso</strong>', 'Con prefisso <code>/api</code>, <code>/api/users</code> diventa <code>/users</code> verso il backend.'],
     ['<strong>Priorità</strong>', 'A parità di corrispondenza vince il backend con priorità più alta.'],
     ['<strong>Header aggiuntivi</strong>', 'Aggiunti o sovrascritti su ogni richiesta inoltrata, es. un token di servizio.'],
+    ['<strong>Ignora gli errori del certificato TLS</strong>', 'Solo per backend <code>https://</code>: accetta certificati self-signed, scaduti o di un altro host. Da usare solo in test: la connessione resta cifrata ma non è verificata. Con una CA interna è meglio <code>NODE_EXTRA_CA_CERTS=/percorso/ca.pem</code>, che lascia attiva la verifica. Senza l\'opzione, un certificato non valido dà 502 con un suggerimento.'],
     ['<strong>Attivo</strong>', 'Un backend disattivato viene ignorato.'],
 ])}
 {fig('backend.png', 'La pagina Backend.')}
