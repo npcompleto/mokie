@@ -19,7 +19,7 @@
 <aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html" class="active">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
 <main>
 <article class="content">
-<div class="eyebrow">Introduzione</div><h1>Installazione e avvio</h1><p class="lead">Requisiti, avvio da sorgente o con Docker, configurazione e primi passi.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#requisiti">Requisiti</a></li><li><a href="#sorgente">Avvio da sorgente</a></li><li><a href="#docker">Con Docker</a></li><li><a href="#sviluppo">In sviluppo</a></li><li><a href="#configurazione">Configurazione</a></li><li><a href="#primi-passi">Primi passi</a></li><li><a href="#path-riservati">Path riservati</a></li><li><a href="#dati">Dove sono i dati</a></li><li><a href="#sicurezza">Sicurezza</a></li></ul></nav>
+<div class="eyebrow">Introduzione</div><h1>Installazione e avvio</h1><p class="lead">Requisiti, avvio da sorgente o con Docker, configurazione e primi passi.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#requisiti">Requisiti</a></li><li><a href="#sorgente">Avvio da sorgente</a></li><li><a href="#docker">Con Docker</a></li><li><a href="#sviluppo">In sviluppo</a></li><li><a href="#configurazione">Configurazione</a></li><li><a href="#primi-passi">Primi passi</a></li><li><a href="#path-riservati">Path riservati</a></li><li><a href="#dati">Dove sono i dati</a></li><li><a href="#sicurezza">Sicurezza</a></li><li><a href="#https">HTTPS</a></li></ul></nav>
 <h2 id="requisiti">Requisiti<a class="anchor" href="#requisiti">#</a></h2>
 <ul>
   <li><strong>Node.js 24 o superiore</strong>: Mokie usa il modulo integrato <code>node:sqlite</code>, quindi non servono database esterni né dipendenze native.</li>
@@ -56,7 +56,7 @@ npm run typecheck</code></pre>
 
 <h2 id="configurazione">Configurazione<a class="anchor" href="#configurazione">#</a></h2>
 <p>Si configura con variabili d'ambiente; tutto il resto si imposta dalla UI.</p>
-<div class="table-wrap"><table><thead><tr><th>Variabile</th><th>Default</th><th>Significato</th></tr></thead><tbody><tr><td><code>MOKIE_PORT</code></td><td><code>8080</code></td><td>La porta a cui puntano i client. Ospita anche la UI su <code>/_admin/</code>, se non è impostata <code>MOKIE_ADMIN_PORT</code>.</td></tr><tr><td><code>MOKIE_HOST</code></td><td><code>localhost</code></td><td>Interfaccia di ascolto: per default solo loopback (IPv4 e IPv6). Usa <code>0.0.0.0</code> per accettare connessioni da altre macchine; l'immagine Docker lo fa già.</td></tr><tr><td><code>MOKIE_DB_PATH</code></td><td><code>data/mokie.db</code></td><td>File SQLite con mock, stato, dataset, sessioni e traffico.</td></tr><tr><td><code>MOKIE_PUBLIC_URL</code></td><td>—</td><td>Base degli URL delle pagine di flusso, es. <code>https://mokie.test.example.com</code>. Se vuota viene ricavata dall'header <code>Host</code> della richiesta.</td></tr><tr><td><code>MOKIE_ADMIN_PORT</code></td><td>—</td><td>Porta separata per la UI e le API di amministrazione. Vedi <a href="#porta-admin">Porta di amministrazione separata</a>.</td></tr><tr><td><code>MOKIE_ADMIN_HOST</code></td><td><code>127.0.0.1</code></td><td>Interfaccia della porta di amministrazione (solo con <code>MOKIE_ADMIN_PORT</code>).</td></tr><tr><td><code>MOKIE_ADMIN_ALLOWED_HOSTS</code></td><td>—</td><td>Nomi host con cui si può aprire l'amministrazione, oltre a loopback, indirizzi IP e host dell'URL pubblico. Vedi <a href="#host-ammessi">Host ammessi</a>.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Variabile</th><th>Default</th><th>Significato</th></tr></thead><tbody><tr><td><code>MOKIE_PORT</code></td><td><code>8080</code></td><td>La porta a cui puntano i client. Ospita anche la UI su <code>/_admin/</code>, se non è impostata <code>MOKIE_ADMIN_PORT</code>.</td></tr><tr><td><code>MOKIE_HOST</code></td><td><code>localhost</code></td><td>Interfaccia di ascolto: per default solo loopback (IPv4 e IPv6). Usa <code>0.0.0.0</code> per accettare connessioni da altre macchine; l'immagine Docker lo fa già.</td></tr><tr><td><code>MOKIE_DB_PATH</code></td><td><code>data/mokie.db</code></td><td>File SQLite con mock, stato, dataset, sessioni e traffico.</td></tr><tr><td><code>MOKIE_PUBLIC_URL</code></td><td>—</td><td>Base degli URL delle pagine di flusso, es. <code>https://mokie.test.example.com</code>. Se vuota viene ricavata dall'header <code>Host</code> della richiesta.</td></tr><tr><td><code>MOKIE_ADMIN_PORT</code></td><td>—</td><td>Porta separata per la UI e le API di amministrazione. Vedi <a href="#porta-admin">Porta di amministrazione separata</a>.</td></tr><tr><td><code>MOKIE_ADMIN_HOST</code></td><td><code>127.0.0.1</code></td><td>Interfaccia della porta di amministrazione (solo con <code>MOKIE_ADMIN_PORT</code>).</td></tr><tr><td><code>MOKIE_ADMIN_ALLOWED_HOSTS</code></td><td>—</td><td>Nomi host con cui si può aprire l'amministrazione, oltre a loopback, indirizzi IP e host dell'URL pubblico. Vedi <a href="#host-ammessi">Host ammessi</a>.</td></tr><tr><td><code>MOKIE_TLS_CERT</code></td><td>—</td><td>Certificato PEM (con l'eventuale catena): la porta <code>MOKIE_PORT</code> risponde in HTTPS. Vedi <a href="#https">HTTPS</a>.</td></tr><tr><td><code>MOKIE_TLS_KEY</code></td><td>—</td><td>Chiave privata PEM del certificato; va impostata insieme a <code>MOKIE_TLS_CERT</code>.</td></tr></tbody></table></div>
 <p>Da <strong>Impostazioni</strong> nella UI si regolano anche il numero di richieste conservate nel traffico, la dimensione
 massima dei body salvati, gli <a href="traffico.html#header-mascherati">header mascherati</a> nel log, i
 <a href="traffico.html#path-esclusi">path esclusi</a> dal log e cosa rispondere
@@ -152,6 +152,57 @@ ogni build è nel <a href="https://catalog.redhat.com/software/containers/opensh
 Ecosystem Catalog</a>. Quando aggiorni il cluster, aggiorna anche il tag.</p>
 <p>Per un accesso occasionale senza proxy basta
 <code>oc port-forward deploy/mokie 9090:9090</code> e aprire <code>http://localhost:9090/_admin/</code>.</p>
+<h2 id="https">HTTPS<a class="anchor" href="#https">#</a></h2>
+<p>Per default Mokie risponde in HTTP e l'HTTPS si termina davanti (Route OpenShift <code>edge</code>, ingress, nginx…).
+Per avere il traffico cifrato fino a Mokie, ad esempio con una Route <code>reencrypt</code> o <code>passthrough</code>, basta
+indicare certificato e chiave in formato PEM:</p>
+<div class="codetitle">shell</div><pre><code>MOKIE_TLS_CERT=/etc/tls/tls.crt MOKIE_TLS_KEY=/etc/tls/tls.key npm start</code></pre>
+<ul>
+  <li>In HTTPS risponde la porta <code>MOKIE_PORT</code>: mock, proxy, pagine di flusso e, se non c'è una porta separata,
+  l'amministrazione. Sulla stessa porta non si accetta più HTTP in chiaro.</li>
+  <li>La porta separata <code>MOKIE_ADMIN_PORT</code> resta in HTTP: è pensata per il loopback del pod, dietro oauth-proxy o
+  un <code>port-forward</code>. Gli URL generati dall'amministrazione usano comunque <code>https://</code>.</li>
+  <li>Certificato e chiave vengono controllati all'avvio: file mancanti, PEM non valido o una chiave che non corrisponde
+  al certificato fermano Mokie con un errore.</li>
+  <li><strong>Rinnovo senza riavvio.</strong> Mokie controlla i file ogni minuto e, se cambiano, usa il nuovo certificato
+  per le nuove connessioni. Se la nuova coppia non è valida (letta a metà aggiornamento) resta in uso quella precedente.</li>
+  <li>Verso i backend non cambia niente, a parte <code>X-Forwarded-Proto: https</code>.</li>
+</ul>
+<h3 id="https-openshift">OpenShift con i serving certificate<a class="anchor" href="#https-openshift">#</a></h3>
+<p>OpenShift genera un certificato per il Service, firmato dalla CA del cluster, e lo rinnova da solo. Il router si fida
+già di quella CA, quindi la Route <code>reencrypt</code> non ha bisogno di altro.</p>
+<div class="codetitle">service, deployment, route</div><pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: mokie
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: mokie-tls   # Secret con tls.crt e tls.key
+spec:
+  ports: [{ name: https, port: 8443, targetPort: 8443 }]
+---
+# nel Deployment
+containers:
+  - name: mokie
+    env:
+      - { name: MOKIE_PORT, value: "8443" }
+      - { name: MOKIE_TLS_CERT, value: /etc/tls/tls.crt }
+      - { name: MOKIE_TLS_KEY, value: /etc/tls/tls.key }
+      - { name: MOKIE_PUBLIC_URL, value: "https://mokie.apps.example.com" }
+    volumeMounts: [{ name: tls, mountPath: /etc/tls, readOnly: true }]
+volumes:
+  - { name: tls, secret: { secretName: mokie-tls } }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mokie
+spec:
+  host: mokie.apps.example.com
+  to: { kind: Service, name: mokie }
+  port: { targetPort: https }
+  tls: { termination: reencrypt, insecureEdgeTerminationPolicy: Redirect }</code></pre>
+<p>I client esterni vedono il certificato del router; quello del Service serve solo tra router e pod. Con una Route
+<code>passthrough</code> i client vedono direttamente il certificato di Mokie, che deve quindi valere per il nome pubblico.</p>
 
 <nav class="pager"><a class="prev" href="index.html"><small>← Precedente</small>Panoramica</a><a class="next" href="proxy.html"><small>Successiva →</small>Proxy e backend</a></nav>
 <footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>

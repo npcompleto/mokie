@@ -6,16 +6,17 @@ const m = await createMokie(config);
 await m.app.listen({ port: config.port, host: config.host });
 if (config.adminPort !== undefined) await m.adminApp.listen({ port: config.adminPort, host: config.adminHost });
 
+const scheme = config.tls ? 'https' : 'http';
 const adminUrl =
   config.adminPort === undefined
-    ? `http://localhost:${config.port}${ADMIN_PREFIX}/`
+    ? `${scheme}://localhost:${config.port}${ADMIN_PREFIX}/`
     : `http://${config.adminHost}:${config.adminPort}${ADMIN_PREFIX}/   (porta separata: /_admin/ sulla ${config.port} risponde 404)`;
 console.log(`
   モキ Mokie
   ─────────────────────────────────────────
-  Proxy / mock  → http://localhost:${config.port}
+  Proxy / mock  → ${scheme}://localhost:${config.port}
   Admin UI      → ${adminUrl}
-  Database      → ${config.dbPath}
+  Database      → ${config.dbPath}${config.tls ? `\n  TLS           → ${config.tls.certFile}` : ''}
 `);
 
 const shutdown = async () => {
