@@ -178,6 +178,8 @@ containers:
       - { name: MOKIE_ADMIN_ALLOWED_HOSTS, value: "mokie-admin.apps.example.com" }
     ports: [{ name: http, containerPort: 8080 }]          # 9090 non va esposta
   - name: oauth-proxy
+    # stessa versione minor del cluster (qui OpenShift 4.19): dalla 4.15 l'immagine è la variante -rhel9
+    image: registry.redhat.io/openshift4/ose-oauth-proxy-rhel9:v4.19
     args:
       - --provider=openshift
       - --upstream=http://127.0.0.1:9090
@@ -189,6 +191,13 @@ containers:
 
 Due route: `mokie.apps.example.com` → porta 8080 (mock, proxy, flussi) e `mokie-admin.apps.example.com` → porta 4180
 del proxy (amministrazione).
+
+L'immagine di oauth-proxy va tenuta allineata al cluster: la versione minor uguale a quella di OpenShift è l'unica
+combinazione supportata da Red Hat, e le versioni vecchie (es. `ose-oauth-proxy:v4.14`) non ricevono più tutte le
+correzioni di sicurezza. Il tag `v4.19` segue le z-stream: Red Hat lo ricostruisce con le correzioni, quindi basta un
+riavvio del pod (con `imagePullPolicy: Always`) per prendere l'ultima build. Se preferisci fissarla per digest, lo stato
+di sicurezza di ogni build è nel [Red Hat Ecosystem Catalog](https://catalog.redhat.com/software/containers/openshift4/ose-oauth-proxy-rhel9/652809b7ad45c632d2163eed).
+Quando aggiorni il cluster, aggiorna anche il tag.
 
 **Accesso temporaneo senza proxy.** Con `oc port-forward` (o `kubectl port-forward`) si raggiunge la porta admin
 del pod; l'autorizzazione è quella del cluster (`pods/portforward`):
