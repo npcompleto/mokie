@@ -2,7 +2,8 @@ import type { Backend } from '@mokie/shared';
 import http from 'node:http';
 import https from 'node:https';
 import zlib from 'node:zlib';
-import type { IncomingReq, MokieRequest } from './types.ts';
+import type { CapturedExchange, IncomingReq, MokieRequest } from './types.ts';
+import { headOf } from '../traffic/wire.ts';
 
 
 /** Pick the backend for a request: host matches first, then the longest matching prefix. */
@@ -147,6 +148,9 @@ export function caseInsensitiveHeaders(raw: string[], skip: readonly string[] = 
   });
 }
 
+/** methods Node sends without a body (and without framing headers) when none is given */
+const NO_BODY_METHODS = new Set(['GET', 'HEAD', 'DELETE', 'OPTIONS', 'TRACE', 'CONNECT']);
+
 const getRaw = (raw: string[], name: string) => {
   const vals: string[] = [];
   for (let i = 0; i < raw.length; i += 2) if (raw[i].toLowerCase() === name) vals.push(raw[i + 1]);
@@ -214,13 +218,21 @@ export async function forward(
   if (overrides?.body !== undefined) {
     body = Buffer.isBuffer(overrides.body) ? overrides.body : Buffer.from(overrides.body);
     raw = setRaw(raw, 'Content-Length', String(body.length));
-  } else if (getRaw(raw, 'content-length') === undefined && body.length) {
-    // the client sent it chunked: the body is fully buffered here, so send its length
+  } else if (getRaw(raw, 'content-length') === undefined && (body.length || !NO_BODY_METHODS.has(method))) {
+    // the client sent it chunked, or sent no framing at all: the body is fully buffered here, so send its length.
+    // Without it Node would add `Transfer-Encoding: chunked` to an empty POST/PUT/PATCH, which some backends reject.
     raw = setRaw(raw, 'Content-Length', String(body.length));
   }
 
   const isHttps = target.protocol === 'https:';
+  // what actually goes over the wire, for the raw view of the traffic
+  const captured: CapturedExchange = { url: full, requestHead: '', requestBody: body };
+  inReq.exchanges?.push(captured);
   return new Promise<ProxiedResponse>((resolve, reject) => {
+    const fail = (e: Error) => {
+      captured.error = e.message;
+      reject(e);
+    };
     const r = (isHttps ? https : http).request(
       {
         protocol: target.protocol,
@@ -237,9 +249,11 @@ export async function forward(
       (res) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('error', reject);
+        res.on('error', fail);
         res.on('end', () => {
           const buf = Buffer.concat(chunks);
+          captured.responseHead = headOf(`HTTP/${res.httpVersion} ${res.statusCode} ${res.statusMessage ?? ''}`.trimEnd(), res.rawHeaders);
+          captured.responseBody = buf;
           const rawOut = endToEnd(res.rawHeaders);
           const headers: Record<string, string | string[]> = {};
           for (let i = 0; i < rawOut.length; i += 2) {
@@ -260,8 +274,10 @@ export async function forward(
       },
     );
     r.setTimeout(60_000, () => r.destroy(new Error('backend timeout')));
-    r.on('error', reject);
+    r.on('error', fail);
     r.end(body.length ? body : undefined);
+    // start line and headers exactly as Node serialized them (including what it adds itself, e.g. Connection)
+    captured.requestHead = (r as unknown as { _header?: string })._header ?? '';
   });
 }
 

@@ -12,6 +12,14 @@ import { registerAdminRoutes } from './admin/routes.ts';
 import { hostnameOf, installAdminGuard } from './admin/guard.ts';
 import { ADMIN_PREFIX, type MokieConfig } from './config.ts';
 import { readTls, watchTls, type TlsMaterial } from './tls.ts';
+import type { OutgoingRes } from './engine/types.ts';
+import { rawFromEntries, setRaw } from './engine/proxy.ts';
+
+/** Raw header list for responses built from a plain map (errors, fallback, flow pages), with the body length. */
+function plainRaw(out: OutgoingRes): string[] {
+  const raw = rawFromEntries(Object.entries(out.headers), ['content-length', 'transfer-encoding', 'connection', 'keep-alive']);
+  return setRaw(raw, 'Content-Length', String(out.body.length));
+}
 
 export type Mokie = {
   config: MokieConfig;
@@ -92,27 +100,37 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
       method: ALL_METHODS,
       url: '/*',
       handler: async (req, reply) => {
-        const out = await engine.handle({
-          method: req.method,
-          url: req.raw.url ?? req.url,
-          headers: req.headers,
-          rawHeaders: req.raw.rawHeaders,
-          rawBody: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
-          remoteAddress: req.ip,
-          protocol: req.protocol as 'http' | 'https',
-        });
-        if (out.rawHeaders) {
-          // passthrough, enrich, mocks and scripts: header names exactly as received or written (Fastify would lower-case them)
-          reply.hijack();
-          const res = reply.raw;
-          res.sendDate = !!out.sendDate;
-          res.writeHead(out.status, out.statusMessage || undefined, out.rawHeaders);
-          res.end(req.method === 'HEAD' ? undefined : out.body);
-          return reply;
+        // every response is written on the raw socket: header names exactly as received or written (Fastify would
+        // lower-case them), and the head Node actually serialized is known for the traffic log
+        reply.hijack();
+        const res = reply.raw;
+        const send = (out: OutgoingRes) => {
+          const raw = out.rawHeaders ?? plainRaw(out);
+          res.sendDate = out.rawHeaders ? !!out.sendDate : true;
+          res.writeHead(out.status, out.statusMessage || undefined, raw);
+          const body = req.method === 'HEAD' ? Buffer.alloc(0) : out.body;
+          res.end(body.length ? body : undefined);
+          return { head: (res as unknown as { _header?: string })._header ?? '', body };
+        };
+        try {
+          await engine.handle(
+            {
+              method: req.method,
+              url: req.raw.url ?? req.url,
+              headers: req.headers,
+              rawHeaders: req.raw.rawHeaders,
+              rawBody: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+              remoteAddress: req.ip,
+              protocol: req.protocol as 'http' | 'https',
+              httpVersion: req.raw.httpVersion,
+            },
+            send,
+          );
+        } catch (e) {
+          if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ mokieError: (e as Error).message }));
         }
-        reply.code(out.status);
-        for (const [k, v] of Object.entries(out.headers)) reply.header(k, v);
-        return reply.send(out.body);
+        return reply;
       },
     });
   });

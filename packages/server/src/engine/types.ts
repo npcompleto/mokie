@@ -11,6 +11,21 @@ export type IncomingReq = {
   rawBody: Buffer;
   remoteAddress?: string;
   protocol?: 'http' | 'https';
+  /** e.g. "1.1", for the raw view of the request */
+  httpVersion?: string;
+  /** filled by forward(): every request sent to a backend for this request, as it went over the wire */
+  exchanges?: CapturedExchange[];
+};
+
+/** A request to a backend and its response, bytes as sent and received (not masked, not truncated). */
+export type CapturedExchange = {
+  url: string;
+  /** start line + headers exactly as written by Node ("POST /x HTTP/1.1\r\nHost: …\r\n\r\n") */
+  requestHead: string;
+  requestBody: Buffer;
+  responseHead?: string;
+  responseBody?: Buffer;
+  error?: string;
 };
 
 /** Parsed request exposed to conditions, templates and scripts. */

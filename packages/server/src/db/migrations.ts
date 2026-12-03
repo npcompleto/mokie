@@ -115,4 +115,7 @@ export const migrations: string[] = [
   /* 4: backends with self-signed certificates */ `
   ALTER TABLE backends ADD COLUMN insecure_tls INTEGER NOT NULL DEFAULT 0;
   `,
+  /* 5: raw messages as they went over the wire */ `
+  ALTER TABLE traffic ADD COLUMN wire TEXT;
+  `,
 ];
