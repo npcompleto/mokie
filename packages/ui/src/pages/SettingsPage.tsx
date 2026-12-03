@@ -1,8 +1,8 @@
-import { Button, Card, Checkbox, FileButton, Group, NumberInput, Select, Stack, TagsInput, Text, TextInput, Title } from '@mantine/core';
-import { IconDownload, IconUpload } from '@tabler/icons-react';
+import { Badge, Button, Card, Checkbox, Code, FileButton, Group, NumberInput, Select, Stack, TagsInput, Text, TextInput, Title } from '@mantine/core';
+import { IconDownload, IconLock, IconUpload } from '@tabler/icons-react';
 import type { Settings } from '@mokie/shared';
 import { useEffect, useState } from 'react';
-import { api } from '../api/client.ts';
+import { api, API_BASE, type TlsInfo } from '../api/client.ts';
 import { attempt, notifyOk, useLoad } from '../hooks.ts';
 
 export function SettingsPage() {
@@ -40,6 +40,7 @@ export function SettingsPage() {
   return (
     <Stack maw={720}>
       <Title order={3}>Impostazioni</Title>
+      <HttpsCard />
       {s && (
         <Card withBorder>
           <Stack>
@@ -128,5 +129,74 @@ export function SettingsPage() {
         </Stack>
       </Card>
     </Stack>
+  );
+}
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** HTTPS of the main port: certificate details and download (the private key stays on the server). */
+function HttpsCard() {
+  const { data } = useLoad<TlsInfo>(api.tls);
+  if (!data) return null;
+  if (!data.enabled)
+    return (
+      <Card withBorder>
+        <Group gap="xs" mb={4}>
+          <IconLock size={16} />
+          <Text fw={600}>HTTPS</Text>
+          <Badge size="sm" color="gray" variant="light">
+            non attivo
+          </Badge>
+        </Group>
+        <Text size="sm" c="dimmed">
+          Per attivarlo con un certificato generato da Mokie avvia con <Code>MOKIE_TLS_SELF_SIGNED=true</Code> (i nomi del server in{' '}
+          <Code>MOKIE_TLS_HOSTS</Code>), oppure indica un certificato con <Code>MOKIE_TLS_CERT</Code> e <Code>MOKIE_TLS_KEY</Code>.
+        </Text>
+      </Card>
+    );
+  const daysLeft = Math.floor((new Date(data.validTo).getTime() - Date.now()) / 86_400_000);
+  return (
+    <Card withBorder>
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Group gap="xs">
+            <IconLock size={16} />
+            <Text fw={600}>HTTPS</Text>
+            <Badge size="sm" variant="light" color={data.selfSigned ? 'orange' : 'green'}>
+              {data.selfSigned ? 'certificato self-signed' : 'certificato da file'}
+            </Badge>
+          </Group>
+          <Group gap="xs">
+            <Button component="a" href={`${API_BASE}/tls/certificate`} download size="xs" leftSection={<IconDownload size={14} />}>
+              Scarica certificato (.crt)
+            </Button>
+            <Button component="a" href={`${API_BASE}/tls/certificate?format=der`} download size="xs" variant="default">
+              .cer (DER)
+            </Button>
+          </Group>
+        </Group>
+        {data.selfSigned && (
+          <Text size="sm" c="dimmed">
+            Generato da Mokie e salvato accanto al database. I client non lo riconoscono finché non lo aggiungono ai certificati
+            fidati: scaricalo e importalo nel client (truststore Java, keychain, <Code>curl --cacert</Code>, CA di destinazione di una
+            Route <Code>reencrypt</Code>). Viene rigenerato solo se mancano nomi di <Code>MOKIE_TLS_HOSTS</Code> o se mancano meno
+            di 30 giorni alla scadenza: in quel caso va scaricato di nuovo.
+          </Text>
+        )}
+        <Text size="sm">
+          <b>Nomi:</b> <Code>{data.hosts.join(', ')}</Code>
+        </Text>
+        <Text size="sm">
+          <b>Validità:</b> dal {fmtDate(data.validFrom)} al {fmtDate(data.validTo)}{' '}
+          <Text span c={daysLeft < 30 ? 'red' : 'dimmed'} size="sm">
+            ({daysLeft} giorni)
+          </Text>
+        </Text>
+        <Text size="sm">
+          <b>Impronta SHA-256:</b>{' '}
+          <Code style={{ wordBreak: 'break-all' }}>{data.fingerprint256}</Code>
+        </Text>
+      </Stack>
+    </Card>
   );
 }

@@ -16,6 +16,9 @@ import { validateTemplate } from '../engine/template.ts';
 import { trafficToMock } from '../traffic/toMock.ts';
 import { checkIgnoredPath } from '../traffic/ignore.ts';
 import { isTextual } from '../engine/request.ts';
+import { certificateHosts } from '../selfsigned.ts';
+import { X509Certificate } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 const firstHeader = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 class HttpError extends Error {
@@ -72,6 +75,39 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   app.get('/api/health', async () =>
     m.config.adminPort === undefined ? { ok: true, port: m.config.port } : { ok: true, port: m.config.port, adminPort: m.config.adminPort },
   );
+  // ---------- HTTPS certificate (public part only: the private key never leaves the server) ----------
+  const currentCert = () => {
+    const tls = m.config.tls;
+    if (!tls) throw new HttpError(404, 'HTTPS non attivo: imposta MOKIE_TLS_SELF_SIGNED=true oppure MOKIE_TLS_CERT e MOKIE_TLS_KEY');
+    // read at each request: the file may have been rotated
+    const pem = readFileSync(tls.certFile);
+    return { pem, x: new X509Certificate(pem) };
+  };
+  app.get('/api/tls', async () => {
+    if (!m.config.tls) return { enabled: false };
+    const { x } = currentCert();
+    return {
+      enabled: true,
+      selfSigned: !!m.config.selfSignedTls,
+      subject: x.subject.replace(/\n/g, ', '),
+      issuer: x.issuer.replace(/\n/g, ', '),
+      hosts: certificateHosts(x),
+      validFrom: new Date(x.validFrom).toISOString(),
+      validTo: new Date(x.validTo).toISOString(),
+      fingerprint256: x.fingerprint256,
+      serialNumber: x.serialNumber,
+    };
+  });
+  app.get('/api/tls/certificate', async (req, reply) => {
+    const { pem, x } = currentCert();
+    const der = (req.query as { format?: string }).format === 'der';
+    return reply
+      .header('content-type', der ? 'application/pkix-cert' : 'application/x-pem-file')
+      .header('content-disposition', `attachment; filename="${der ? 'mokie.cer' : 'mokie.crt'}"`)
+      .header('cache-control', 'no-store')
+      .send(der ? x.raw : pem);
+  });
+
   app.get('/api/settings', async () => repos.getSettings());
   app.put('/api/settings', async (req) => {
     const s = body(

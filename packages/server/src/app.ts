@@ -12,6 +12,7 @@ import { registerAdminRoutes } from './admin/routes.ts';
 import { hostnameOf, installAdminGuard } from './admin/guard.ts';
 import { ADMIN_PREFIX, type MokieConfig } from './config.ts';
 import { readTls, watchTls, type TlsMaterial } from './tls.ts';
+import { ensureSelfSigned } from './selfsigned.ts';
 import type { OutgoingRes } from './engine/types.ts';
 import { rawFromEntries, setRaw } from './engine/proxy.ts';
 
@@ -58,6 +59,12 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const testData = new TestData(repos, state);
   testData.loadOnStart();
 
+  // self-signed: generated on the first start (or when expiring / missing a configured name), then used like files
+  if (config.selfSignedTls) {
+    const r = ensureSelfSigned(config.selfSignedTls.dir, config.selfSignedTls.hosts);
+    config.tls = { certFile: r.certFile, keyFile: r.keyFile };
+    if (r.generated) console.log(`mokie: generato un certificato TLS self-signed (${r.reason}) in ${r.certFile}`);
+  }
   // read (and checked) before anything listens: a bad certificate stops the start with a clear error
   const tls = config.tls ? readTls(config.tls) : undefined;
   const app = newServer(tls);
