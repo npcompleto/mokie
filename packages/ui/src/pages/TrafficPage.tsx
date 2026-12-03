@@ -1,5 +1,7 @@
 import {
   ActionIcon,
+  Alert,
+  Badge,
   Button,
   Code,
   Drawer,
@@ -16,7 +18,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { IconSearch, IconTrash, IconWand, IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
-import type { TrafficEntry, TrafficSummary } from '@mokie/shared';
+import type { HeaderChange, TrafficEntry, TrafficSummary, WireMessage } from '@mokie/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.ts';
 import { attempt, navigate, setPendingDraft, useEvent } from '../hooks.ts';
@@ -236,25 +238,184 @@ function TrafficDetail({ entry, onToMock }: { entry: TrafficEntry; onToMock: () 
           <Tabs.Tab value="curl">cURL</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="request" pt="sm">
-          <Stack>
-            <Headers h={entry.reqHeaders} />
-            {entry.reqBody && (
-              <CodeEditor readOnly lang={raw ? 'text' : 'json'} height="auto" value={raw ? entry.reqBody : prettyBody(entry.reqBody, entry.reqHeaders['content-type'])} />
-            )}
-          </Stack>
+          {raw && entry.wire ? (
+            <Stack>
+              <Wire title="Client → Mokie" m={entry.wire.clientRequest} entry={entry} />
+              {entry.wire.exchanges.map((x, i) => (
+                <Stack key={i} gap={6}>
+                  <Wire title={`Mokie → backend · ${x.url}`} m={x.request} entry={entry} />
+                  <Changes title="Differenze rispetto alla richiesta del client" changes={x.requestChanges} bodyChanged={x.requestBodyChanged} />
+                </Stack>
+              ))}
+              {!entry.wire.exchanges.length && (
+                <Text size="xs" c="dimmed">
+                  Nessuna richiesta inviata a un backend.
+                </Text>
+              )}
+            </Stack>
+          ) : (
+            <Stack>
+              {raw && <NoWire />}
+              <Headers h={entry.reqHeaders} />
+              {entry.reqBody && (
+                <CodeEditor
+                  readOnly
+                  lang={raw ? 'text' : 'json'}
+                  height="auto"
+                  value={raw ? entry.reqBody : prettyBody(entry.reqBody, entry.reqHeaders['content-type'])}
+                />
+              )}
+            </Stack>
+          )}
         </Tabs.Panel>
         <Tabs.Panel value="response" pt="sm">
-          <Stack>
-            <Headers h={entry.resHeaders} />
-            <ScrollArea.Autosize mah="60vh">
-              <CodeEditor readOnly lang={raw ? 'text' : 'json'} height="auto" value={raw ? entry.resBody : prettyBody(entry.resBody, entry.resHeaders['content-type'])} />
-            </ScrollArea.Autosize>
-          </Stack>
+          {raw && entry.wire ? (
+            <Stack>
+              {entry.wire.exchanges.map((x, i) =>
+                x.response ? (
+                  <Wire key={i} title={`Backend → Mokie · ${x.url}`} m={x.response} entry={entry} />
+                ) : (
+                  <Alert key={i} color="red" title={`Nessuna risposta da ${x.url}`} p="xs">
+                    <Text size="xs" ff="monospace">
+                      {x.error}
+                    </Text>
+                  </Alert>
+                ),
+              )}
+              {entry.wire.clientResponse ? (
+                <Stack gap={6}>
+                  <Wire title="Mokie → client" m={entry.wire.clientResponse} entry={entry} />
+                  {entry.wire.responseChanges && (
+                    <Changes
+                      title="Differenze rispetto alla risposta del backend"
+                      changes={entry.wire.responseChanges}
+                      bodyChanged={!!entry.wire.responseBodyChanged}
+                    />
+                  )}
+                </Stack>
+              ) : (
+                <Text size="xs" c="dimmed">
+                  Richiesta inviata da "Chiama" nell'interfaccia: la risposta non è passata sulla rete.
+                </Text>
+              )}
+            </Stack>
+          ) : (
+            <Stack>
+              {raw && <NoWire />}
+              <Headers h={entry.resHeaders} />
+              <ScrollArea.Autosize mah="60vh">
+                <CodeEditor
+                  readOnly
+                  lang={raw ? 'text' : 'json'}
+                  height="auto"
+                  value={raw ? entry.resBody : prettyBody(entry.resBody, entry.resHeaders['content-type'])}
+                />
+              </ScrollArea.Autosize>
+            </Stack>
+          )}
         </Tabs.Panel>
         <Tabs.Panel value="curl" pt="sm">
           <Code block>{curl}</Code>
         </Tabs.Panel>
       </Tabs>
+    </Stack>
+  );
+}
+
+function NoWire() {
+  return (
+    <Alert color="gray" p="xs">
+      <Text size="xs">
+        Vista raw non disponibile per le richieste registrate prima della v0.5: qui sotto i dati del log, con i nomi degli header in minuscolo.
+      </Text>
+    </Alert>
+  );
+}
+
+/** One message as it went over the wire: start line, headers, blank line, body (never reformatted). */
+function Wire({ title, m, entry }: { title: string; m: WireMessage; entry: TrafficEntry }) {
+  const body = m.body ?? (m.bodyRef === 'req' ? entry.reqBody : m.bodyRef === 'res' ? entry.resBody : '');
+  return (
+    <Stack gap={4}>
+      <Group justify="space-between" gap="xs">
+        <Text size="sm" fw={600} style={{ wordBreak: 'break-all' }}>
+          {title}
+        </Text>
+        <Text size="xs" c="dimmed">
+          body {m.bytes} bytes
+        </Text>
+      </Group>
+      <ScrollArea.Autosize mah="50vh">
+        <Code block style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+          {m.head}
+          {'\n\n'}
+          {body}
+        </Code>
+      </ScrollArea.Autosize>
+      {m.note && (
+        <Text size="xs" c="dimmed">
+          {m.note}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+const CHANGE: Record<HeaderChange['kind'], { label: string; color: string }> = {
+  added: { label: 'aggiunto', color: 'green' },
+  removed: { label: 'rimosso', color: 'red' },
+  changed: { label: 'modificato', color: 'orange' },
+  renamed: { label: 'maiuscole', color: 'blue' },
+};
+
+/** What Mokie changed between the message it received and the one it sent. */
+function Changes({ title, changes, bodyChanged }: { title: string; changes: HeaderChange[]; bodyChanged: boolean }) {
+  if (!changes.length && !bodyChanged)
+    return (
+      <Text size="xs" c="green">
+        {title}: nessuna, header e body identici.
+      </Text>
+    );
+  return (
+    <Stack gap={2}>
+      <Text size="xs" fw={600}>
+        {title}
+      </Text>
+      <Table fz="xs" verticalSpacing={2}>
+        <Table.Tbody>
+          {changes.map((c, i) => (
+            <Table.Tr key={i}>
+              <Table.Td w={110}>
+                <Badge size="xs" variant="light" color={CHANGE[c.kind].color}>
+                  {CHANGE[c.kind].label}
+                </Badge>
+              </Table.Td>
+              <Table.Td ff="monospace" fw={600} w={200} style={{ wordBreak: 'break-all' }}>
+                {c.name}
+              </Table.Td>
+              <Table.Td ff="monospace" style={{ wordBreak: 'break-all' }}>
+                {c.kind === 'added' ? c.to : c.kind === 'removed' ? c.from : `${c.from} → ${c.to}`}
+                {c.kind === 'changed' && c.from === c.to && (
+                  <Text span size="xs" c="dimmed">
+                    {' '}
+                    (valore mascherato, diverso)
+                  </Text>
+                )}
+              </Table.Td>
+            </Table.Tr>
+          ))}
+          {bodyChanged && (
+            <Table.Tr>
+              <Table.Td>
+                <Badge size="xs" variant="light" color="orange">
+                  modificato
+                </Badge>
+              </Table.Td>
+              <Table.Td colSpan={2}>body</Table.Td>
+            </Table.Tr>
+          )}
+        </Table.Tbody>
+      </Table>
     </Stack>
   );
 }

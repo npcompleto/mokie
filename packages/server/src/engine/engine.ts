@@ -12,6 +12,7 @@ import { flattenHeaders, isTextual, parseBody, toMokieRequest } from './request.
 import { runScript } from './sandbox.ts';
 import { maskHeaders } from '../traffic/mask.ts';
 import { isIgnoredPath } from '../traffic/ignore.ts';
+import { buildWire } from '../traffic/wire.ts';
 import { render, type TemplateContext } from './template.ts';
 import type { IncomingReq, MokieRequest, OutgoingRes } from './types.ts';
 
@@ -81,10 +82,14 @@ export class Engine {
     return ctx;
   }
 
-  /** Entry point for every request hitting the proxy port. */
-  async handle(inReq: IncomingReq): Promise<OutgoingRes> {
+  /**
+   * Entry point for every request hitting the proxy port. `send` writes the response and returns the head it put on
+   * the wire (start line + headers): the traffic entry is recorded after it, so the raw view shows what really went out.
+   */
+  async handle(inReq: IncomingReq, send?: (res: OutgoingRes) => { head: string; body: Buffer } | undefined): Promise<OutgoingRes> {
     const started = performance.now();
     const settings = this.repos.getSettings();
+    inReq.exchanges = [];
     const req = toMokieRequest(inReq, settings.publicUrl);
     let res: OutgoingRes;
     try {
@@ -100,8 +105,10 @@ export class Engine {
         note: (e as Error).message,
       };
     }
+    const ms = performance.now() - started;
+    const sent = send?.(res);
     if (!isIgnoredPath(req.path, settings.ignoredPaths)) {
-      this.record(req, res, performance.now() - started, settings.trafficRetention, settings.maxBodyBytes, settings.maskHeaders);
+      this.record(inReq, req, res, sent, ms, settings.trafficRetention, settings.maxBodyBytes, settings.maskHeaders);
     }
     return res;
   }
@@ -402,9 +409,18 @@ export class Engine {
     };
   }
 
-  private record(req: MokieRequest, res: OutgoingRes, ms: number, retention: number, maxBody: number, masked: string[]) {
+  private record(
+    inReq: IncomingReq,
+    req: MokieRequest,
+    res: OutgoingRes,
+    sent: { head: string; body: Buffer } | undefined,
+    ms: number,
+    retention: number,
+    maxBody: number,
+    masked: string[],
+  ) {
     const resHeaders = maskHeaders(flattenHeaders(res.headers), masked);
-    const entry: Omit<TrafficEntry, 'id'> = {
+    const entry: Omit<TrafficEntry, 'id' | 'wire'> = {
       ts: new Date().toISOString(),
       method: req.method,
       url: req.url,
@@ -421,8 +437,9 @@ export class Engine {
       note: res.note ?? '',
     };
     try {
-      const saved = this.repos.insertTraffic(entry, retention);
-      const { reqHeaders, reqBody, resHeaders: _rh, resBody, ...summary } = saved;
+      const wire = buildWire(inReq, inReq.exchanges ?? [], sent, { masked, maxBody, reqBody: entry.reqBody, resBody: entry.resBody });
+      const saved = this.repos.insertTraffic({ ...entry, wire }, retention);
+      const { reqHeaders, reqBody, resHeaders: _rh, resBody, wire: _w, ...summary } = saved;
       this.bus.emit('traffic', summary);
     } catch (e) {
       console.error('mokie: failed to record traffic', e);

@@ -369,6 +369,7 @@ describe('traffic → mock', () => {
     mockId: null,
     backendId: null,
     note: '',
+    wire: null,
     ...o,
   });
 

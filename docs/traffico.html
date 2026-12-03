@@ -47,6 +47,17 @@ Dove aiuta si mantiene la forma: <code>Bearer ***</code>, <code>sid=***; theme=*
 da Mokie invariate. La lista si modifica da <strong>Impostazioni</strong> (lista vuota = nessun mascheramento); le richieste
 già registrate restano come sono, usa <strong>Svuota</strong> per cancellarle. Con <em>Crea mock</em>, per un header mascherato
 viene proposta la condizione <code>exists</code> invece di <code>equals</code>. I body non vengono mascherati.</p>
+<h3 id="raw">Vista raw<a class="anchor" href="#raw">#</a></h3>
+<p>L'interruttore <strong>raw</strong> nel dettaglio mostra i messaggi esattamente come sono passati sulla rete: la richiesta
+ricevuta dal client, quella inviata al backend, la risposta del backend e quella inviata al client. Ogni messaggio ha la riga
+iniziale e gli header con i nomi, l'ordine e i duplicati originali, e il body non riformattato né decompresso.</p>
+<p>Per le richieste al backend e la risposta al client c'è l'elenco di cosa ha cambiato Mokie: header <em>aggiunti</em>,
+<em>rimossi</em>, <em>modificati</em> o con le <em>maiuscole</em> diverse, e se il body è cambiato. In un inoltro normale Mokie
+cambia solo <code>Host</code>, aggiunge <code>X-Forwarded-For</code>/<code>-Host</code>/<code>-Proto</code>, toglie gli header
+hop-by-hop (<code>Connection</code>, <code>Keep-Alive</code>, <code>Transfer-Encoding</code>…) e, se il client non l'ha indicato,
+manda <code>Content-Length</code> (anche <code>0</code> per una POST/PUT/PATCH senza body). Il confronto usa i valori reali,
+quindi anche un header mascherato risulta <em>modificato</em> se il valore è diverso. Valgono il mascheramento e il limite sulla
+dimensione dei body delle Impostazioni. Le richieste registrate prima di questa funzione non hanno la vista raw.</p>
 
 <h2 id="crea-mock">Crea un mock da una richiesta<a class="anchor" href="#crea-mock">#</a></h2>
 <p>Il pulsante <strong>Crea mock</strong> (nella riga o nel dettaglio) apre l'editor dei mock già compilato:</p>

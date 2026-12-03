@@ -24,7 +24,7 @@ export function isMasked(value: string | undefined): boolean {
   return !!value && value.includes(MASK);
 }
 
-function maskValue(name: string, value: string): string {
+export function maskValue(name: string, value: string): string {
   if (!value) return value;
   switch (name) {
     case 'authorization':

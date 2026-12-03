@@ -215,8 +215,40 @@ export type TrafficEntry = {
   mockId: number | null;
   backendId: number | null;
   note: string;
+  /** messages exactly as they went over the wire (null for entries recorded before it existed) */
+  wire: TrafficWire | null;
 };
-export type TrafficSummary = Omit<TrafficEntry, 'reqHeaders' | 'reqBody' | 'resHeaders' | 'resBody'>;
+export type TrafficSummary = Omit<TrafficEntry, 'reqHeaders' | 'reqBody' | 'resHeaders' | 'resBody' | 'wire'>;
+
+/**
+ * One HTTP message as sent or received: start line and header lines exactly as on the wire (names, order, duplicates),
+ * values of the masked headers replaced. The body is the bytes as they were (not decoded), or a note when it is
+ * binary/compressed; `bodyRef` means "same text as the request (req) / response (res) body of the entry".
+ */
+export type WireMessage = { head: string; bytes: number; body?: string; bodyRef?: 'req' | 'res'; note?: string };
+/** What Mokie changed between two messages (values of masked headers stay masked). */
+export type HeaderChange = { kind: 'added' | 'removed' | 'changed' | 'renamed'; name: string; from?: string; to?: string };
+export type WireExchange = {
+  /** backend URL the request went to */
+  url: string;
+  request: WireMessage;
+  /** client request → this backend request */
+  requestChanges: HeaderChange[];
+  requestBodyChanged: boolean;
+  response?: WireMessage;
+  error?: string;
+};
+export type TrafficWire = {
+  /** the request as Mokie received it */
+  clientRequest: WireMessage;
+  /** requests Mokie sent to backends (passthrough, enrich, script forward()) */
+  exchanges: WireExchange[];
+  /** the response as Mokie sent it (absent for requests sent from the admin UI) */
+  clientResponse?: WireMessage;
+  /** last backend response → response sent to the client */
+  responseChanges?: HeaderChange[];
+  responseBodyChanged?: boolean;
+};
 
 export type Settings = {
   publicUrl: string;

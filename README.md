@@ -422,6 +422,16 @@ aiuta (`Bearer ***`, `sid=***; Path=/`). Solo il log è mascherato: richieste e 
 cambia da **Impostazioni** (vuota = nessun mascheramento); le richieste già registrate restano come sono. I body non
 vengono mascherati.
 
+Con l'interruttore **raw** nel dettaglio di una richiesta si vedono i messaggi esattamente come sono passati sulla rete:
+la richiesta ricevuta dal client, quella inviata al backend, la risposta del backend e quella inviata al client. Ogni
+messaggio ha la riga iniziale e gli header con i nomi, l'ordine e i duplicati originali, e il body non riformattato né
+decompresso. Per le richieste al backend e la risposta al client c'è l'elenco di cosa ha cambiato Mokie: header aggiunti,
+rimossi, modificati o con le maiuscole diverse, e se il body è cambiato. In un inoltro normale Mokie cambia solo `Host`,
+aggiunge `X-Forwarded-For`/`-Host`/`-Proto`, toglie gli header hop-by-hop (`Connection`, `Keep-Alive`, `Transfer-Encoding`…)
+e, se il client non l'ha indicato, manda `Content-Length` (anche `0` per una POST/PUT/PATCH senza body). Il confronto usa i
+valori reali, quindi anche un header mascherato risulta *modificato* se il valore è diverso. Valgono il mascheramento e il
+limite sulla dimensione dei body delle Impostazioni.
+
 Da **Impostazioni → Path esclusi dal log del traffico** si possono escludere dal log i path che non interessano, ad
 esempio i controlli di salute (`/__mokie/health`). Si usa la stessa sintassi dei path dei mock (`/orders/:id`,
 `/static/*`, `^/metrics`); la query string non conta. Le richieste escluse vengono servite normalmente, solo non vengono

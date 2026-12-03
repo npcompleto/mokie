@@ -354,12 +354,13 @@ export class Repos {
     mockId: r.mock_id ?? null,
     backendId: r.backend_id ?? null,
     note: r.note,
+    wire: r.wire ? parse(r.wire, null) : null,
   });
   insertTraffic(e: Omit<TrafficEntry, 'id'>, retention: number): TrafficEntry {
     const r = this.db
       .prepare(
-        `INSERT INTO traffic (ts, method, url, path, req_headers, req_body, status, res_headers, res_body, duration_ms, source, mock_id, backend_id, note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO traffic (ts, method, url, path, req_headers, req_body, status, res_headers, res_body, duration_ms, source, mock_id, backend_id, note, wire)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         e.ts,
@@ -376,6 +377,7 @@ export class Repos {
         e.mockId,
         e.backendId,
         e.note,
+        e.wire ? json(e.wire) : null,
       );
     const id = Number(r.lastInsertRowid);
     if (retention > 0 && id % 50 === 0) {
@@ -402,7 +404,7 @@ export class Repos {
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`;
     args.push(opts.limit ?? 200);
     return (this.db.prepare(sql).all(...args) as Row[]).map((r) => {
-      const { reqHeaders, reqBody, resHeaders, resBody, ...rest } = this.toTraffic({ ...r, req_headers: '{}', res_headers: '{}' });
+      const { reqHeaders, reqBody, resHeaders, resBody, wire, ...rest } = this.toTraffic({ ...r, req_headers: '{}', res_headers: '{}' });
       return rest;
     });
   }
