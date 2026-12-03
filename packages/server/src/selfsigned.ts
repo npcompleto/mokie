@@ -2,15 +2,15 @@ import { createHash, generateKeyPairSync, randomBytes, sign, X509Certificate, ty
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { join } from 'node:path';
-import type { TlsFiles } from './tls.ts';
+import { readTls, type TlsFiles, type TlsMaterial } from './tls.ts';
 
 /**
- * Self-signed certificate for HTTPS without a certificate from outside: generated on the first start, stored next to
- * the database (so it survives restarts on a persistent volume) and reused. Built with node:crypto only (the container
+ * Self-signed certificate for HTTPS without a certificate from outside, turned on from the admin console: generated
+ * once, stored next to the database (so it survives restarts on a persistent volume) and reused. Built with node:crypto only (the container
  * image has no openssl): EC P-256 key, X.509 v3, ECDSA-SHA256, names in subjectAltName.
  */
 
-/** names always in the certificate; MOKIE_TLS_HOSTS adds the others (service name, route host, ...) */
+/** names always in the certificate; the console adds the others (service name, route host, ...) */
 export const DEFAULT_TLS_HOSTS = ['localhost', '127.0.0.1', '::1'];
 const VALID_DAYS = 825; // the longest validity Apple platforms accept for a TLS server certificate
 const RENEW_DAYS = 30;
@@ -129,23 +129,32 @@ export function certificateHosts(x: X509Certificate): string[] {
     .map((h) => (isIP(h) === 6 ? new URL(`http://[${h}]`).hostname.slice(1, -1) : h));
 }
 
-/** Why the stored certificate cannot be used as is ('' when it can). */
+const normHosts = (hosts: string[]) => [...new Set([...DEFAULT_TLS_HOSTS, ...hosts.map((h) => h.trim().toLowerCase()).filter(Boolean)])];
+
+/** Why the stored certificate cannot be used as is ('' when it can): close to expiry, or not exactly these names. */
 function staleReason(x: X509Certificate, hosts: string[], now: Date): string {
   if (new Date(x.validTo).getTime() - now.getTime() < RENEW_DAYS * DAY) return `scade il ${new Date(x.validTo).toISOString().slice(0, 10)}`;
   const have = certificateHosts(x).map((h) => h.toLowerCase());
-  const missing = hosts.filter((h) => (isIP(h) ? !x.checkIP(h) : !have.includes(h.toLowerCase())));
-  return missing.length ? `nomi mancanti: ${missing.join(', ')}` : '';
+  const missing = hosts.filter((h) => !have.includes(h));
+  const extra = have.filter((h) => !hosts.includes(h));
+  if (missing.length) return `nomi aggiunti: ${missing.join(', ')}`;
+  return extra.length ? `nomi rimossi: ${extra.join(', ')}` : '';
 }
 
 /**
- * Certificate and key in `dir` (mokie.crt / mokie.key), generated when missing, close to expiry or without one of
- * `hosts`. Returns the files and what happened, for the start-up log.
+ * Certificate and key in `dir` (mokie.crt / mokie.key), generated when missing, close to expiry, for other names
+ * than `hosts` (plus the defaults), or when `force`d. Returns the files and what happened.
  */
-export function ensureSelfSigned(dir: string, extraHosts: string[], now = new Date()): TlsFiles & { generated: boolean; reason: string } {
+export function ensureSelfSigned(
+  dir: string,
+  extraHosts: string[],
+  opts: { now?: Date; force?: boolean } = {},
+): TlsFiles & { generated: boolean; reason: string } {
+  const now = opts.now ?? new Date();
   const files = { certFile: join(dir, 'mokie.crt'), keyFile: join(dir, 'mokie.key') };
-  const hosts = [...new Set([...DEFAULT_TLS_HOSTS, ...extraHosts.map((h) => h.trim()).filter(Boolean)])];
-  let reason = 'primo avvio';
-  if (existsSync(files.certFile) && existsSync(files.keyFile)) {
+  const hosts = normHosts(extraHosts);
+  let reason = opts.force ? 'rigenerato dalla console' : 'primo avvio';
+  if (!opts.force && existsSync(files.certFile) && existsSync(files.keyFile)) {
     try {
       reason = staleReason(new X509Certificate(readFileSync(files.certFile)), hosts, now);
       if (!reason) return { ...files, generated: false, reason: '' };
@@ -164,4 +173,73 @@ export function ensureSelfSigned(dir: string, extraHosts: string[], now = new Da
   renameSync(files.keyFile + '.tmp', files.keyFile);
   renameSync(files.certFile + '.tmp', files.certFile);
   return { ...files, generated: true, reason };
+}
+
+/** What the console saves: HTTPS on/off and the extra names of the certificate. */
+export type SelfSignedSettings = { enabled: boolean; hosts: string[] };
+
+/**
+ * HTTPS with a self-signed certificate, managed from the admin console: settings, certificate and key live in `dir`
+ * (next to the database, so a persistent volume keeps them). Changes apply at once, without a restart: `onChange`
+ * gets the new certificate and key, or undefined when HTTPS is turned off.
+ */
+export class SelfSignedHttps {
+  private settingsFile: string;
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    readonly dir: string,
+    private onChange: (m: TlsMaterial | undefined) => void,
+    private log: (msg: string) => void = (msg) => console.log(msg),
+  ) {
+    this.settingsFile = join(dir, 'https.json');
+  }
+
+  get settings(): SelfSignedSettings {
+    try {
+      const s = JSON.parse(readFileSync(this.settingsFile, 'utf8')) as Partial<SelfSignedSettings>;
+      return { enabled: !!s.enabled, hosts: Array.isArray(s.hosts) ? s.hosts.map(String) : [] };
+    } catch {
+      return { enabled: false, hosts: [] };
+    }
+  }
+
+  get files(): TlsFiles {
+    return { certFile: join(this.dir, 'mokie.crt'), keyFile: join(this.dir, 'mokie.key') };
+  }
+
+  /** Apply the saved settings (start-up), then check once a day that the certificate is not close to expiry. */
+  start() {
+    this.apply(false);
+    this.timer = setInterval(() => this.settings.enabled && this.apply(false), DAY);
+    this.timer.unref();
+  }
+
+  stop() {
+    clearInterval(this.timer);
+  }
+
+  /** Save and apply: turning on, or changing the names, generates a certificate when needed. */
+  update(next: SelfSignedSettings) {
+    const hosts = [...new Set(next.hosts.map((h) => h.trim().toLowerCase()).filter((h) => h && !DEFAULT_TLS_HOSTS.includes(h)))];
+    const bad = hosts.filter((h) => !isIP(h) && !/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(h));
+    if (bad.length) throw Object.assign(new Error(`Nomi non validi: ${bad.join(', ')}`), { statusCode: 400 });
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    writeFileSync(this.settingsFile, JSON.stringify({ enabled: next.enabled, hosts }, null, 2));
+    this.apply(false);
+  }
+
+  /** A new key and certificate (e.g. the old key may have leaked): clients have to download it again. */
+  regenerate() {
+    if (!this.settings.enabled) throw Object.assign(new Error('HTTPS non è attivo'), { statusCode: 409 });
+    this.apply(true);
+  }
+
+  private apply(force: boolean) {
+    const s = this.settings;
+    if (!s.enabled) return this.onChange(undefined);
+    const r = ensureSelfSigned(this.dir, s.hosts, { force });
+    if (r.generated) this.log(`mokie: generato un certificato TLS self-signed (${r.reason}) in ${r.certFile}`);
+    this.onChange(readTls(this.files));
+  }
 }
