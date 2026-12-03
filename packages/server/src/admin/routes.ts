@@ -16,7 +16,7 @@ import { validateTemplate } from '../engine/template.ts';
 import { trafficToMock } from '../traffic/toMock.ts';
 import { checkIgnoredPath } from '../traffic/ignore.ts';
 import { isTextual } from '../engine/request.ts';
-import { certificateHosts } from '../selfsigned.ts';
+import { certificateHosts, DEFAULT_TLS_HOSTS } from '../selfsigned.ts';
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 const firstHeader = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -75,28 +75,61 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
   app.get('/api/health', async () =>
     m.config.adminPort === undefined ? { ok: true, port: m.config.port } : { ok: true, port: m.config.port, adminPort: m.config.adminPort },
   );
-  // ---------- HTTPS certificate (public part only: the private key never leaves the server) ----------
+  // ---------- HTTPS (certificate: public part only, the private key never leaves the server) ----------
+  /** the certificate in use: from MOKIE_TLS_CERT, or the self-signed one when it is turned on in the console */
+  const certFile = () => m.config.tls?.certFile ?? (m.selfSigned?.settings.enabled ? m.selfSigned.files.certFile : undefined);
   const currentCert = () => {
-    const tls = m.config.tls;
-    if (!tls) throw new HttpError(404, 'HTTPS non attivo: imposta MOKIE_TLS_SELF_SIGNED=true oppure MOKIE_TLS_CERT e MOKIE_TLS_KEY');
-    // read at each request: the file may have been rotated
-    const pem = readFileSync(tls.certFile);
+    const file = certFile();
+    if (!file) throw new HttpError(404, 'HTTPS non attivo: attivalo da Impostazioni → HTTPS');
+    // read at each request: the certificate may have been regenerated or rotated
+    const pem = readFileSync(file);
     return { pem, x: new X509Certificate(pem) };
   };
-  app.get('/api/tls', async () => {
-    if (!m.config.tls) return { enabled: false };
+  const tlsInfo = () => {
+    const mode = m.config.tls ? 'files' : m.selfSigned?.settings.enabled ? 'self-signed' : 'off';
+    const info = {
+      mode,
+      /** extra names of the self-signed certificate (localhost, 127.0.0.1 and ::1 are always in it) */
+      hosts: m.selfSigned?.settings.hosts ?? [],
+      defaultHosts: DEFAULT_TLS_HOSTS,
+    };
+    if (mode === 'off') return info;
     const { x } = currentCert();
     return {
-      enabled: true,
-      selfSigned: !!m.config.selfSignedTls,
-      subject: x.subject.replace(/\n/g, ', '),
-      issuer: x.issuer.replace(/\n/g, ', '),
-      hosts: certificateHosts(x),
-      validFrom: new Date(x.validFrom).toISOString(),
-      validTo: new Date(x.validTo).toISOString(),
-      fingerprint256: x.fingerprint256,
-      serialNumber: x.serialNumber,
+      ...info,
+      certificate: {
+        subject: x.subject.replace(/\n/g, ', '),
+        hosts: certificateHosts(x),
+        validFrom: new Date(x.validFrom).toISOString(),
+        validTo: new Date(x.validTo).toISOString(),
+        fingerprint256: x.fingerprint256,
+      },
     };
+  };
+  const selfSigned = () => {
+    if (!m.selfSigned) throw new HttpError(409, 'HTTPS è configurato con MOKIE_TLS_CERT e MOKIE_TLS_KEY: si gestisce da lì');
+    return m.selfSigned;
+  };
+  app.get('/api/tls', async () => tlsInfo());
+  app.put('/api/tls', async (req) => {
+    const r = body(z.object({ enabled: z.boolean(), hosts: z.array(z.string()).default([]) }), req.body);
+    try {
+      selfSigned().update(r);
+    } catch (e) {
+      if ((e as { statusCode?: number }).statusCode === 400) throw new HttpError(400, (e as Error).message);
+      throw e;
+    }
+    changed('settings');
+    return tlsInfo();
+  });
+  app.post('/api/tls/regenerate', async () => {
+    try {
+      selfSigned().regenerate();
+    } catch (e) {
+      if ((e as { statusCode?: number }).statusCode === 409) throw new HttpError(409, (e as Error).message);
+      throw e;
+    }
+    return tlsInfo();
   });
   app.get('/api/tls/certificate', async (req, reply) => {
     const { pem, x } = currentCert();

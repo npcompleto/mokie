@@ -74,23 +74,20 @@ export type CallResult = {
   durationMs: number;
 };
 
-/** HTTPS certificate of the main port (GET /tls) */
-export type TlsInfo =
-  | { enabled: false }
-  | {
-      enabled: true;
-      selfSigned: boolean;
-      subject: string;
-      issuer: string;
-      hosts: string[];
-      validFrom: string;
-      validTo: string;
-      fingerprint256: string;
-      serialNumber: string;
-    };
+/** HTTPS of the main port (GET /tls) */
+export type TlsInfo = {
+  /** off, self-signed (managed here) or files (MOKIE_TLS_CERT/KEY) */
+  mode: 'off' | 'self-signed' | 'files';
+  /** extra names of the self-signed certificate */
+  hosts: string[];
+  defaultHosts: string[];
+  certificate?: { subject: string; hosts: string[]; validFrom: string; validTo: string; fingerprint256: string };
+};
 
 export const api = {
   tls: () => call<TlsInfo>('GET', '/tls'),
+  saveTls: (enabled: boolean, hosts: string[]) => call<TlsInfo>('PUT', '/tls', { enabled, hosts }),
+  regenerateTls: () => call<TlsInfo>('POST', '/tls/regenerate'),
   health: () => call<{ ok: boolean; port: number }>('GET', '/health'),
   settings: () => call<Settings>('GET', '/settings'),
   saveSettings: (s: Partial<Settings>) => call<Settings>('PUT', '/settings', s),

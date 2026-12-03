@@ -6,6 +6,7 @@ const m = await createMokie(config);
 await m.app.listen({ port: config.port, host: config.host });
 if (config.adminPort !== undefined) await m.adminApp.listen({ port: config.adminPort, host: config.adminHost });
 
+const httpsOn = !!config.tls || !!m.selfSigned?.settings.enabled;
 const scheme = config.tls ? 'https' : 'http';
 const adminUrl =
   config.adminPort === undefined
@@ -16,7 +17,7 @@ console.log(`
   ─────────────────────────────────────────
   Proxy / mock  → ${scheme}://localhost:${config.port}
   Admin UI      → ${adminUrl}
-  Database      → ${config.dbPath}${config.tls ? `\n  TLS           → ${config.tls.certFile}${config.selfSignedTls ? ' (self-signed, scaricabile da Impostazioni)' : ''}` : ''}
+  Database      → ${config.dbPath}${config.tls ? `\n  TLS           → ${config.tls.certFile}` : ''}${!config.tls && httpsOn ? `\n  HTTPS         → https://localhost:${config.port} (anche HTTP; certificato self-signed in Impostazioni → HTTPS)` : ''}
 `);
 
 const shutdown = async () => {

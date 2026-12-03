@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Server as HttpsServer } from 'node:https';
-import { createSecureContext } from 'node:tls';
+import type { Server as HttpServer } from 'node:http';
+import type { Socket } from 'node:net';
+import { createSecureContext, TLSSocket, type SecureContext } from 'node:tls';
 
 /** PEM files of the certificate (chain included) and private key served on the main port. */
 export type TlsFiles = { certFile: string; keyFile: string };
@@ -60,3 +62,49 @@ export function watchTls(
   timer.unref();
   return () => clearInterval(timer);
 }
+
+/**
+ * HTTP and HTTPS on the same port, HTTPS switchable at run time (self-signed certificate from the admin console).
+ * The first byte of a connection tells them apart: a TLS connection starts with a handshake record (0x16), an HTTP
+ * request with a method name. TLS connections are decrypted and handed to the same HTTP server, so routes, hooks and
+ * `request.protocol` ('https') work as with an https server. Returns the function that sets (or, with undefined,
+ * removes) the certificate: without one, every connection is plain HTTP.
+ */
+export function acceptTlsToo(server: HttpServer): (m: TlsMaterial | undefined) => void {
+  const httpListeners = server.listeners('connection') as ((socket: Socket) => void)[];
+  server.removeAllListeners('connection');
+  const toHttp = (socket: Socket) => {
+    for (const l of httpListeners) l.call(server, socket);
+  };
+  let context: SecureContext | undefined;
+  const toTls = (socket: Socket, secureContext: SecureContext) => {
+    // our own TLSSocket (not a tls.Server): its lifetime is tied to the TCP socket, which the HTTP server counts
+    const t = new TLSSocket(socket, { isServer: true, secureContext });
+    let secure = false;
+    t.setTimeout(HANDSHAKE_TIMEOUT_MS, () => t.destroy());
+    t.once('secure', () => {
+      secure = true;
+      t.setTimeout(0);
+      toHttp(t);
+    });
+    // a client that refuses the certificate just closes: without this the connection would stay half-open
+    t.once('end', () => !secure && t.destroy());
+    t.on('error', () => t.destroy());
+    t.once('close', () => socket.destroy());
+  };
+  server.on('connection', (socket: Socket) => {
+    socket.once('data', (chunk: Buffer) => {
+      // put the bytes back: whoever handles the connection reads them again
+      socket.pause();
+      socket.unshift(chunk);
+      if (context && chunk[0] === 0x16) toTls(socket, context);
+      else toHttp(socket);
+      process.nextTick(() => socket.resume());
+    });
+  });
+  return (m) => {
+    context = m ? createSecureContext({ cert: m.cert, key: m.key }) : undefined;
+  };
+}
+
+const HANDSHAKE_TIMEOUT_MS = 10_000;

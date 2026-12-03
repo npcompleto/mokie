@@ -11,8 +11,10 @@ import { TestData } from './testdata/datasets.ts';
 import { registerAdminRoutes } from './admin/routes.ts';
 import { hostnameOf, installAdminGuard } from './admin/guard.ts';
 import { ADMIN_PREFIX, type MokieConfig } from './config.ts';
-import { readTls, watchTls, type TlsMaterial } from './tls.ts';
-import { ensureSelfSigned } from './selfsigned.ts';
+import { acceptTlsToo, readTls, watchTls, type TlsMaterial } from './tls.ts';
+import { SelfSignedHttps } from './selfsigned.ts';
+import type { Server as HttpServer } from 'node:http';
+import { dirname, join } from 'node:path';
 import type { OutgoingRes } from './engine/types.ts';
 import { rawFromEntries, setRaw } from './engine/proxy.ts';
 
@@ -33,6 +35,8 @@ export type Mokie = {
   app: FastifyInstance;
   /** server answering /_admin/: the same instance as `app`, or a separate one when config.adminPort is set */
   adminApp: FastifyInstance;
+  /** HTTPS with a self-signed certificate managed from the console (absent when MOKIE_TLS_CERT/KEY are set) */
+  selfSigned?: SelfSignedHttps;
   close: () => Promise<void>;
 };
 
@@ -59,19 +63,18 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
   const testData = new TestData(repos, state);
   testData.loadOnStart();
 
-  // self-signed: generated on the first start (or when expiring / missing a configured name), then used like files
-  if (config.selfSignedTls) {
-    const r = ensureSelfSigned(config.selfSignedTls.dir, config.selfSignedTls.hosts);
-    config.tls = { certFile: r.certFile, keyFile: r.keyFile };
-    if (r.generated) console.log(`mokie: generato un certificato TLS self-signed (${r.reason}) in ${r.certFile}`);
-  }
-  // read (and checked) before anything listens: a bad certificate stops the start with a clear error
+  // HTTPS from MOKIE_TLS_CERT/KEY: read (and checked) before anything listens, a bad certificate stops the start
   const tls = config.tls ? readTls(config.tls) : undefined;
   const app = newServer(tls);
   const separateAdmin = config.adminPort !== undefined;
   // a separate admin port stays HTTP (loopback, behind an auth proxy or a port-forward)
   const adminApp = separateAdmin ? newServer() : app;
   const stopTlsWatch = config.tls && tls ? watchTls(config.tls, tls, () => [app.server as unknown as HttpsServer]) : () => {};
+  // otherwise HTTPS with a self-signed certificate, turned on and off from the admin console without a restart
+  const selfSigned = config.tls
+    ? undefined
+    : new SelfSignedHttps(join(dirname(config.dbPath), 'tls'), acceptTlsToo(app.server as unknown as HttpServer));
+  selfSigned?.start();
   const mokie: Mokie = {
     config,
     repos,
@@ -81,8 +84,10 @@ export async function createMokie(config: MokieConfig): Promise<Mokie> {
     testData,
     app,
     adminApp,
+    selfSigned,
     close: async () => {
       stopTlsWatch();
+      selfSigned?.stop();
       await app.close();
       if (separateAdmin) await adminApp.close();
       db.close();

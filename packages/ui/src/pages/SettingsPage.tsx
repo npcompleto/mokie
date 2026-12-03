@@ -1,5 +1,5 @@
-import { Badge, Button, Card, Checkbox, Code, FileButton, Group, NumberInput, Select, Stack, TagsInput, Text, TextInput, Title } from '@mantine/core';
-import { IconDownload, IconLock, IconUpload } from '@tabler/icons-react';
+import { Badge, Button, Card, Checkbox, Code, FileButton, Group, NumberInput, Select, Stack, Switch, TagsInput, Text, TextInput, Title } from '@mantine/core';
+import { IconDownload, IconLock, IconRefresh, IconUpload } from '@tabler/icons-react';
 import type { Settings } from '@mokie/shared';
 import { useEffect, useState } from 'react';
 import { api, API_BASE, type TlsInfo } from '../api/client.ts';
@@ -134,68 +134,123 @@ export function SettingsPage() {
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 
-/** HTTPS of the main port: certificate details and download (the private key stays on the server). */
+/** HTTPS of the main port: self-signed certificate turned on from here, details and download (never the key). */
 function HttpsCard() {
-  const { data } = useLoad<TlsInfo>(api.tls);
-  if (!data) return null;
-  if (!data.enabled)
-    return (
-      <Card withBorder>
-        <Group gap="xs" mb={4}>
-          <IconLock size={16} />
-          <Text fw={600}>HTTPS</Text>
-          <Badge size="sm" color="gray" variant="light">
-            non attivo
-          </Badge>
-        </Group>
-        <Text size="sm" c="dimmed">
-          Per attivarlo con un certificato generato da Mokie avvia con <Code>MOKIE_TLS_SELF_SIGNED=true</Code> (i nomi del server in{' '}
-          <Code>MOKIE_TLS_HOSTS</Code>), oppure indica un certificato con <Code>MOKIE_TLS_CERT</Code> e <Code>MOKIE_TLS_KEY</Code>.
-        </Text>
-      </Card>
-    );
-  const daysLeft = Math.floor((new Date(data.validTo).getTime() - Date.now()) / 86_400_000);
+  const [info, setInfo] = useState<TlsInfo | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [hosts, setHosts] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const show = (t: TlsInfo) => {
+    setInfo(t);
+    setEnabled(t.mode !== 'off');
+    setHosts(t.hosts);
+  };
+  useEffect(() => {
+    attempt(api.tls).then((t) => t && show(t));
+  }, []);
+  if (!info) return null;
+
+  const files = info.mode === 'files';
+  const dirty = !files && (enabled !== (info.mode === 'self-signed') || hosts.join() !== info.hosts.join());
+  const run = async (fn: () => Promise<TlsInfo>, ok: string) => {
+    setBusy(true);
+    const t = await attempt(fn);
+    setBusy(false);
+    if (t) (show(t), notifyOk(ok));
+  };
+  const save = () => run(() => api.saveTls(enabled, hosts), enabled ? 'HTTPS attivo' : 'HTTPS disattivato');
+  const regenerate = () => {
+    if (!confirm('Viene creato un nuovo certificato con una nuova chiave: i client dovranno scaricarlo e importarlo di nuovo. Continuare?')) return;
+    run(api.regenerateTls, 'Certificato rigenerato');
+  };
+  const c = info.certificate;
+  const daysLeft = c ? Math.floor((new Date(c.validTo).getTime() - Date.now()) / 86_400_000) : 0;
+
   return (
     <Card withBorder>
-      <Stack gap="xs">
+      <Stack gap="sm">
         <Group justify="space-between">
           <Group gap="xs">
             <IconLock size={16} />
             <Text fw={600}>HTTPS</Text>
-            <Badge size="sm" variant="light" color={data.selfSigned ? 'orange' : 'green'}>
-              {data.selfSigned ? 'certificato self-signed' : 'certificato da file'}
-            </Badge>
+            {files && (
+              <Badge size="sm" variant="light" color="green">
+                certificato da file
+              </Badge>
+            )}
           </Group>
-          <Group gap="xs">
-            <Button component="a" href={`${API_BASE}/tls/certificate`} download size="xs" leftSection={<IconDownload size={14} />}>
-              Scarica certificato (.crt)
-            </Button>
-            <Button component="a" href={`${API_BASE}/tls/certificate?format=der`} download size="xs" variant="default">
-              .cer (DER)
-            </Button>
-          </Group>
+          {c && (
+            <Group gap="xs">
+              <Button component="a" href={`${API_BASE}/tls/certificate`} download size="xs" leftSection={<IconDownload size={14} />}>
+                Scarica certificato (.crt)
+              </Button>
+              <Button component="a" href={`${API_BASE}/tls/certificate?format=der`} download size="xs" variant="default">
+                .cer (DER)
+              </Button>
+            </Group>
+          )}
         </Group>
-        {data.selfSigned && (
+
+        {files ? (
           <Text size="sm" c="dimmed">
-            Generato da Mokie e salvato accanto al database. I client non lo riconoscono finché non lo aggiungono ai certificati
-            fidati: scaricalo e importalo nel client (truststore Java, keychain, <Code>curl --cacert</Code>, CA di destinazione di una
-            Route <Code>reencrypt</Code>). Viene rigenerato solo se mancano nomi di <Code>MOKIE_TLS_HOSTS</Code> o se mancano meno
-            di 30 giorni alla scadenza: in quel caso va scaricato di nuovo.
+            Configurato all'avvio con <Code>MOKIE_TLS_CERT</Code> e <Code>MOKIE_TLS_KEY</Code>: certificato e rinnovo si gestiscono da
+            lì.
           </Text>
+        ) : (
+          <>
+            <Switch
+              label="HTTPS con certificato self-signed"
+              description="La porta di Mokie risponde sia in HTTPS sia in HTTP: i client che non usano HTTPS continuano a funzionare. Si applica subito, senza riavvio."
+              checked={enabled}
+              onChange={(e) => setEnabled(e.currentTarget.checked)}
+            />
+            {enabled && (
+              <TagsInput
+                label="Nomi del server"
+                description={`Nomi DNS o IP con cui i client chiamano Mokie (es. mokie.mio-namespace.svc, mokie.example.com, *.apps.example.com). Sempre inclusi: ${info.defaultHosts.join(', ')}.`}
+                placeholder="aggiungi un nome e premi Invio"
+                className="mono"
+                value={hosts}
+                onChange={setHosts}
+                splitChars={[',', ' ']}
+              />
+            )}
+            <Group gap="xs">
+              <Button size="xs" onClick={save} disabled={!dirty} loading={busy}>
+                Salva
+              </Button>
+              {info.mode === 'self-signed' && (
+                <Button size="xs" variant="default" leftSection={<IconRefresh size={14} />} onClick={regenerate} disabled={busy}>
+                  Rigenera certificato
+                </Button>
+              )}
+            </Group>
+          </>
         )}
-        <Text size="sm">
-          <b>Nomi:</b> <Code>{data.hosts.join(', ')}</Code>
-        </Text>
-        <Text size="sm">
-          <b>Validità:</b> dal {fmtDate(data.validFrom)} al {fmtDate(data.validTo)}{' '}
-          <Text span c={daysLeft < 30 ? 'red' : 'dimmed'} size="sm">
-            ({daysLeft} giorni)
-          </Text>
-        </Text>
-        <Text size="sm">
-          <b>Impronta SHA-256:</b>{' '}
-          <Code style={{ wordBreak: 'break-all' }}>{data.fingerprint256}</Code>
-        </Text>
+
+        {c && (
+          <Stack gap={4}>
+            {info.mode === 'self-signed' && (
+              <Text size="sm" c="dimmed">
+                I client non si fidano del certificato finché non lo importano: scaricalo e aggiungilo al client (truststore Java,
+                portachiavi, <Code>curl --cacert</Code>, CA di destinazione di una Route <Code>reencrypt</Code>). Va riscaricato se
+                cambi i nomi o lo rigeneri; si rinnova da solo 30 giorni prima della scadenza.
+              </Text>
+            )}
+            <Text size="sm">
+              <b>Nomi:</b> <Code>{c.hosts.join(', ')}</Code>
+            </Text>
+            <Text size="sm">
+              <b>Validità:</b> dal {fmtDate(c.validFrom)} al {fmtDate(c.validTo)}{' '}
+              <Text span c={daysLeft < 30 ? 'red' : 'dimmed'} size="sm">
+                ({daysLeft} giorni)
+              </Text>
+            </Text>
+            <Text size="sm">
+              <b>Impronta SHA-256:</b> <Code style={{ wordBreak: 'break-all' }}>{c.fingerprint256}</Code>
+            </Text>
+          </Stack>
+        )}
       </Stack>
     </Card>
   );
