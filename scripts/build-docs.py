@@ -270,6 +270,9 @@ npm run typecheck""", lang='sh')}
     ['<code>MOKIE_ADMIN_ALLOWED_HOSTS</code>', '—', "Nomi host con cui si può aprire l'amministrazione, oltre a loopback, indirizzi IP e host dell'URL pubblico. Vedi <a href=\"#host-ammessi\">Host ammessi</a>."],
     ['<code>MOKIE_TLS_CERT</code>', '—', 'Certificato PEM (con l\'eventuale catena): la porta <code>MOKIE_PORT</code> risponde in HTTPS. Vedi <a href="#https">HTTPS</a>.'],
     ['<code>MOKIE_TLS_KEY</code>', '—', 'Chiave privata PEM del certificato; va impostata insieme a <code>MOKIE_TLS_CERT</code>.'],
+    ['<code>MOKIE_TLS_SELF_SIGNED</code>', '—', '<code>true</code>: HTTPS con un certificato self-signed generato da Mokie al primo avvio. Vedi <a href="#self-signed">Certificato self-signed</a>.'],
+    ['<code>MOKIE_TLS_HOSTS</code>', '—', 'Nomi e IP del server da mettere nel certificato self-signed, separati da virgola (oltre a <code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code>).'],
+    ['<code>MOKIE_TLS_DIR</code>', '<code>tls/</code> accanto al database', 'Cartella in cui viene salvato il certificato self-signed (<code>mokie.crt</code>, <code>mokie.key</code>).'],
 ])}
 <p>Da <strong>Impostazioni</strong> nella UI si regolano anche il numero di richieste conservate nel traffico, la dimensione
 massima dei body salvati, gli <a href="traffico.html#header-mascherati">header mascherati</a> nel log, i
@@ -427,6 +430,46 @@ spec:
   tls: { termination: reencrypt, insecureEdgeTerminationPolicy: Redirect }""", title='service, deployment, route')}
 <p>I client esterni vedono il certificato del router; quello del Service serve solo tra router e pod. Con una Route
 <code>passthrough</code> i client vedono direttamente il certificato di Mokie, che deve quindi valere per il nome pubblico.</p>
+<h3 id="self-signed">Certificato self-signed<a class="anchor" href="#self-signed">#</a></h3>
+<p>Senza un certificato a disposizione, Mokie può generarne uno:</p>
+{code("MOKIE_TLS_SELF_SIGNED=true MOKIE_TLS_HOSTS=mokie.example.com npm start", title='shell')}
+<ul>
+  <li>Al primo avvio Mokie genera una chiave EC P-256 e un certificato valido 825 giorni per <code>localhost</code>,
+  <code>127.0.0.1</code>, <code>::1</code> e i nomi di <code>MOKIE_TLS_HOSTS</code> (anche IP e wildcard come
+  <code>*.apps.example.com</code>). Li salva in <code>tls/</code> accanto al database (<code>/data/tls</code> nell'immagine),
+  quindi con un volume persistente sopravvivono ai riavvii.</li>
+  <li>Agli avvii successivi riusa lo stesso certificato. Ne genera uno nuovo solo se manca uno dei nomi di
+  <code>MOKIE_TLS_HOSTS</code> o se mancano meno di 30 giorni alla scadenza: in quel caso i client devono scaricarlo di nuovo.</li>
+  <li>Da <strong>Impostazioni → HTTPS</strong> si vedono nomi, scadenza e impronta SHA-256 e si scarica il certificato, in PEM
+  (<code>.crt</code>) o DER (<code>.cer</code>). Lo stesso file è su <code>GET /_admin/api/tls/certificate</code>
+  (<code>?format=der</code> per il DER). La chiave privata non si scarica mai.</li>
+  <li>I client non si fidano di un certificato self-signed finché non lo importano: <code>curl --cacert mokie.crt</code>,
+  <code>keytool -importcert -alias mokie -file mokie.crt -keystore truststore.jks</code>,
+  <code>NODE_EXTRA_CA_CERTS=mokie.crt</code>, oppure il portachiavi del sistema.</li>
+</ul>
+<p>Su OpenShift, con una Route <code>reencrypt</code> il router deve fidarsi del certificato di Mokie: mettilo nella Route e
+includi nel certificato il nome del Service.</p>
+{code("""# nel Deployment
+env:
+  - { name: MOKIE_PORT, value: "8443" }
+  - { name: MOKIE_TLS_SELF_SIGNED, value: "true" }
+  - { name: MOKIE_TLS_HOSTS, value: "mokie.mio-namespace.svc" }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mokie
+spec:
+  to: { kind: Service, name: mokie }
+  port: { targetPort: https }
+  tls:
+    termination: reencrypt
+    destinationCACertificate: |
+      -----BEGIN CERTIFICATE-----
+      ...contenuto di mokie.crt scaricato da Impostazioni...
+      -----END CERTIFICATE-----""", title='deployment, route')}
+<p>Con una Route <code>passthrough</code> i client vedono direttamente questo certificato: in <code>MOKIE_TLS_HOSTS</code>
+va il nome pubblico della Route.</p>
 ''')
 
 # =====================================================================================================

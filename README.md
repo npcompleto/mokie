@@ -80,6 +80,9 @@ base e GitHub Actions.
 | `MOKIE_ADMIN_ALLOWED_HOSTS` | — | nomi host con cui si può aprire l'amministrazione, oltre a loopback, IP e host dell'URL pubblico ([dettagli](#host-e-origini-ammessi)) |
 | `MOKIE_TLS_CERT` | — | certificato in formato PEM (con l'eventuale catena): la porta `MOKIE_PORT` risponde in HTTPS ([dettagli](#https)) |
 | `MOKIE_TLS_KEY` | — | chiave privata PEM del certificato; va impostata insieme a `MOKIE_TLS_CERT` |
+| `MOKIE_TLS_SELF_SIGNED` | — | `true`: HTTPS con un certificato self-signed generato da Mokie al primo avvio ([dettagli](#certificato-self-signed)); alternativa a `MOKIE_TLS_CERT`/`MOKIE_TLS_KEY` |
+| `MOKIE_TLS_HOSTS` | — | nomi e IP del server da mettere nel certificato self-signed, separati da virgola (oltre a `localhost`, `127.0.0.1`, `::1`) |
+| `MOKIE_TLS_DIR` | `tls/` accanto al database | cartella in cui viene salvato il certificato self-signed (`mokie.crt`, `mokie.key`) |
 
 Per provare subito il flusso di pagamento: **Impostazioni → Importa** `examples/payment-flow.json`.
 
@@ -287,6 +290,54 @@ spec:
 
 I client esterni vedono il certificato del router; quello del Service serve solo tra router e pod. Con una Route
 `passthrough` invece i client vedono direttamente il certificato di Mokie, che deve quindi valere per il nome pubblico.
+
+### Certificato self-signed
+
+Senza un certificato a disposizione, Mokie può generarne uno:
+
+```bash
+MOKIE_TLS_SELF_SIGNED=true MOKIE_TLS_HOSTS=mokie.example.com npm start
+```
+
+- Al primo avvio Mokie genera una chiave EC P-256 e un certificato valido 825 giorni per `localhost`, `127.0.0.1`, `::1`
+  e i nomi di `MOKIE_TLS_HOSTS` (anche IP e wildcard come `*.apps.example.com`). Li salva in `tls/` accanto al database
+  (`/data/tls` nell'immagine), quindi con un volume persistente sopravvivono ai riavvii.
+- Agli avvii successivi riusa lo stesso certificato. Ne genera uno nuovo solo se manca uno dei nomi di
+  `MOKIE_TLS_HOSTS` o se mancano meno di 30 giorni alla scadenza: in quel caso i client devono scaricarlo di nuovo.
+- Da **Impostazioni → HTTPS** si vedono nomi, scadenza e impronta SHA-256 e si scarica il certificato, in PEM (`.crt`)
+  o DER (`.cer`). Lo stesso file è su `GET /_admin/api/tls/certificate` (`?format=der` per il DER). La chiave privata non
+  si scarica mai.
+- I client non si fidano di un certificato self-signed finché non lo importano: `curl --cacert mokie.crt`,
+  `keytool -importcert -alias mokie -file mokie.crt -keystore truststore.jks`, `NODE_EXTRA_CA_CERTS=mokie.crt`, oppure il
+  portachiavi del sistema.
+
+Su OpenShift, con una Route `reencrypt` il router deve fidarsi del certificato di Mokie: mettilo nella Route e includi
+nel certificato il nome del Service.
+
+```yaml
+# nel Deployment
+env:
+  - { name: MOKIE_PORT, value: "8443" }
+  - { name: MOKIE_TLS_SELF_SIGNED, value: "true" }
+  - { name: MOKIE_TLS_HOSTS, value: "mokie.mio-namespace.svc" }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mokie
+spec:
+  to: { kind: Service, name: mokie }
+  port: { targetPort: https }
+  tls:
+    termination: reencrypt
+    destinationCACertificate: |
+      -----BEGIN CERTIFICATE-----
+      ...contenuto di mokie.crt scaricato da Impostazioni...
+      -----END CERTIFICATE-----
+```
+
+Con una Route `passthrough` i client vedono direttamente questo certificato: in `MOKIE_TLS_HOSTS` va il nome pubblico
+della Route.
 
 ## Concetti
 

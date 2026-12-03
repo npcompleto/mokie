@@ -74,7 +74,23 @@ export type CallResult = {
   durationMs: number;
 };
 
+/** HTTPS certificate of the main port (GET /tls) */
+export type TlsInfo =
+  | { enabled: false }
+  | {
+      enabled: true;
+      selfSigned: boolean;
+      subject: string;
+      issuer: string;
+      hosts: string[];
+      validFrom: string;
+      validTo: string;
+      fingerprint256: string;
+      serialNumber: string;
+    };
+
 export const api = {
+  tls: () => call<TlsInfo>('GET', '/tls'),
   health: () => call<{ ok: boolean; port: number }>('GET', '/health'),
   settings: () => call<Settings>('GET', '/settings'),
   saveSettings: (s: Partial<Settings>) => call<Settings>('PUT', '/settings', s),

@@ -16,7 +16,7 @@ console.log(`
   ─────────────────────────────────────────
   Proxy / mock  → ${scheme}://localhost:${config.port}
   Admin UI      → ${adminUrl}
-  Database      → ${config.dbPath}${config.tls ? `\n  TLS           → ${config.tls.certFile}` : ''}
+  Database      → ${config.dbPath}${config.tls ? `\n  TLS           → ${config.tls.certFile}${config.selfSignedTls ? ' (self-signed, scaricabile da Impostazioni)' : ''}` : ''}
 `);
 
 const shutdown = async () => {
