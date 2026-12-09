@@ -5,6 +5,8 @@ import {
   ExportBundleSchema,
   FlowPageInputSchema,
   MockInputSchema,
+  ObjectInstanceInputSchema,
+  ObjectTypeInputSchema,
   type ExportBundle,
 } from '@mokie/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -17,6 +19,7 @@ import { trafficToMock } from '../traffic/toMock.ts';
 import { checkIgnoredPath } from '../traffic/ignore.ts';
 import { isTextual } from '../engine/request.ts';
 import { certificateHosts, DEFAULT_TLS_HOSTS } from '../selfsigned.ts';
+import { TestObjectError } from '../testdata/objects.ts';
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 const firstHeader = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -387,8 +390,84 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
     testData.load(d);
     return testData.status(d);
   });
-  /** Restore every dataset in use (no collection, or an enabled one). */
-  app.post('/api/datasets/load-all', async () => ({ loaded: testData.loadMany(testData.active()) }));
+  /** Restore every dataset and object type in use (no collection, or an enabled one). */
+  app.post('/api/datasets/load-all', async () => ({ loaded: objectCall(() => testData.loadAllActive()) }));
+
+  // ---------- test objects (types and instances) ----------
+  const objects = testData.objects;
+  /** errors of the test objects carry their HTTP status */
+  function objectCall<T>(fn: () => T): T {
+    try {
+      return fn();
+    } catch (e) {
+      if (e instanceof TestObjectError) throw new HttpError(e.status, e.message);
+      throw e;
+    }
+  }
+  const typeOf = (req: FastifyRequest) => found(repos.getObjectType(idParam(req.params)), 'Tipo');
+  const instanceOf = (req: FastifyRequest) => found(repos.getObjectInstance(idParam(req.params)), 'Istanza');
+  const typeStatus = (id: number) => objects.status(repos.getObjectType(id)!);
+  app.get('/api/object-types', async () => objects.list());
+  app.post('/api/object-types', async (req) => {
+    const t = objectCall(() => objects.createType(body(ObjectTypeInputSchema, req.body)));
+    changed('datasets');
+    return objects.status(t);
+  });
+  app.put('/api/object-types/:id', async (req) => {
+    const t = objectCall(() => objects.updateType(typeOf(req).id, body(ObjectTypeInputSchema, req.body)));
+    changed('datasets');
+    return objects.status(t);
+  });
+  app.delete('/api/object-types/:id', async (req) => {
+    objectCall(() => objects.deleteType(idParam(req.params)));
+    changed('datasets');
+    return { ok: true };
+  });
+  /** Preview of the JSON of an instance with an unsaved template (the type editor). */
+  app.post('/api/object-types/:id/preview', async (req) => {
+    const type = typeOf(req);
+    const r = body(z.object({ template: z.string(), fields: z.array(z.any()).optional(), instanceId: z.number().int() }), req.body);
+    const inst = found(repos.getObjectInstance(r.instanceId), 'Istanza');
+    try {
+      return { json: objects.render({ ...type, template: r.template, fields: r.fields ?? type.fields }, inst) };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  });
+  app.post('/api/object-types/:id/load', async (req) => {
+    const type = typeOf(req);
+    objectCall(() => objects.loadType(type));
+    return typeStatus(type.id);
+  });
+  app.post('/api/object-types/:id/instances', async (req) => {
+    const type = typeOf(req);
+    const inst = objectCall(() => objects.createInstance(type, body(ObjectInstanceInputSchema, req.body)));
+    changed('datasets');
+    return { instance: inst, type: typeStatus(type.id) };
+  });
+  app.put('/api/object-instances/:id', async (req) => {
+    const inst = objectCall(() => objects.updateInstance(instanceOf(req), body(ObjectInstanceInputSchema, req.body)));
+    changed('datasets');
+    return typeStatus(inst.typeId);
+  });
+  app.delete('/api/object-instances/:id', async (req) => {
+    const inst = instanceOf(req);
+    objectCall(() => objects.deleteInstance(inst));
+    changed('datasets');
+    return typeStatus(inst.typeId);
+  });
+  /** New random values: the fields given, or all the random fields. */
+  app.post('/api/object-instances/:id/regenerate', async (req) => {
+    const r = body(z.object({ fields: z.array(z.string()).optional() }), req.body ?? {});
+    const inst = objectCall(() => objects.regenerate(instanceOf(req), r.fields));
+    changed('datasets');
+    return typeStatus(inst.typeId);
+  });
+  app.post('/api/object-instances/:id/load', async (req) => {
+    const inst = instanceOf(req);
+    objectCall(() => objects.loadInstance(repos.getObjectType(inst.typeId)!, inst));
+    return typeStatus(inst.typeId);
+  });
 
   // ---------- flow pages & sessions ----------
   app.get('/api/flow-pages', async () => repos.listFlowPages());
@@ -481,6 +560,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         ...d,
         collection: collectionId != null ? (keyOf.get(collectionId) ?? null) : null,
       })),
+      objectTypes: testData.objects.exportAll((id) => keyOf.get(id) ?? null),
       ...(withState ? { state: state.all() } : {}),
     };
     return bundle;
@@ -496,6 +576,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         for (const x of repos.listBackends()) repos.deleteBackend(x.id);
         for (const x of repos.listFlowPages()) repos.deleteFlowPage(x.id);
         for (const x of repos.listDatasets()) repos.deleteDataset(x.id);
+        for (const x of repos.listObjectTypes()) repos.deleteObjectType(x.id);
       }
       const colIds = new Map<string, number>();
       for (const c of b.collections) {
@@ -518,6 +599,9 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         if (existing) repos.updateDataset(existing.id, input);
         else repos.createDataset(input);
       }
+      testData.objects.importAll(
+        b.objectTypes.map(({ collection, ...t }) => ({ ...t, collectionId: collection ? (colIds.get(collection) ?? null) : null })),
+      );
       if (b.state) state.replaceAll(b.state as Record<string, unknown>);
       return {
         backends: b.backends.length,
@@ -525,6 +609,7 @@ export function registerAdminRoutes(app: FastifyInstance, m: Mokie) {
         mocks: b.mocks.length,
         flowPages: b.flowPages.length,
         datasets: b.datasets.length,
+        objectTypes: b.objectTypes.length,
       };
     });
     changed('import');

@@ -6,6 +6,10 @@ import type {
   Condition,
   DatasetInput,
   DatasetStatus,
+  ObjectInstance,
+  ObjectInstanceInput,
+  ObjectTypeInput,
+  ObjectTypeStatus,
   ExportBundle,
   FlowPage,
   FlowPageInput,
@@ -130,6 +134,19 @@ export const api = {
   /** write the dataset into the state (restores it if mocks changed it) */
   loadDataset: (id: number) => call<DatasetStatus>('POST', `/datasets/${id}/load`),
   loadAllDatasets: () => call<{ loaded: number }>('POST', '/datasets/load-all'),
+  objectTypes: () => call<ObjectTypeStatus[]>('GET', '/object-types'),
+  createObjectType: (t: ObjectTypeInput) => call<ObjectTypeStatus>('POST', '/object-types', t),
+  updateObjectType: (id: number, t: ObjectTypeInput) => call<ObjectTypeStatus>('PUT', `/object-types/${id}`, t),
+  deleteObjectType: (id: number) => call('DELETE', `/object-types/${id}`),
+  loadObjectType: (id: number) => call<ObjectTypeStatus>('POST', `/object-types/${id}/load`),
+  previewObject: (typeId: number, template: string, fields: ObjectTypeInput['fields'], instanceId: number) =>
+    call<{ json?: unknown; error?: string }>('POST', `/object-types/${typeId}/preview`, { template, fields, instanceId }),
+  createObjectInstance: (typeId: number, i: ObjectInstanceInput) =>
+    call<{ instance: ObjectInstance; type: ObjectTypeStatus }>('POST', `/object-types/${typeId}/instances`, i),
+  updateObjectInstance: (id: number, i: ObjectInstanceInput) => call<ObjectTypeStatus>('PUT', `/object-instances/${id}`, i),
+  deleteObjectInstance: (id: number) => call<ObjectTypeStatus>('DELETE', `/object-instances/${id}`),
+  regenerateObjectInstance: (id: number, fields?: string[]) => call<ObjectTypeStatus>('POST', `/object-instances/${id}/regenerate`, { fields }),
+  loadObjectInstance: (id: number) => call<ObjectTypeStatus>('POST', `/object-instances/${id}/load`),
 
   flowPages: () => call<FlowPage[]>('GET', '/flow-pages'),
   createFlowPage: (p: FlowPageInput) => call<FlowPage>('POST', '/flow-pages', p),

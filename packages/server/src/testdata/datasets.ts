@@ -1,14 +1,20 @@
 import { datasetValue, type Dataset, type DatasetStatus } from '@mokie/shared';
 import type { Repos } from '../db/repos.ts';
 import type { StateStore } from '../state/store.ts';
+import { TestObjects } from './objects.ts';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export class TestData {
+  /** typed test objects and their instances */
+  readonly objects: TestObjects;
+
   constructor(
     private repos: Repos,
     private state: StateStore,
-  ) {}
+  ) {
+    this.objects = new TestObjects(repos, state);
+  }
 
   status(d: Dataset): DatasetStatus {
     const cur = this.state.get(d.target);
@@ -33,15 +39,52 @@ export class TestData {
 
   /** Datasets in use: not tied to a collection, or tied to an enabled one. */
   active(): Dataset[] {
-    const enabled = new Set(this.repos.listCollections().filter((c) => c.enabled).map((c) => c.id));
-    return this.repos.listDatasets().filter((d) => d.collectionId === null || enabled.has(d.collectionId));
+    return this.repos.listDatasets().filter((d) => this.inUse(d.collectionId));
+  }
+
+  activeTypes() {
+    return this.repos.listObjectTypes().filter((t) => this.inUse(t.collectionId));
+  }
+
+  private inUse(collectionId: number | null) {
+    if (collectionId === null) return true;
+    return this.repos.listCollections().some((c) => c.id === collectionId && c.enabled);
+  }
+
+  /** Restore every dataset and object type in use, in one state transaction. */
+  loadAllActive() {
+    const datasets = this.active();
+    const types = this.activeTypes();
+    this.state.batch(() => {
+      datasets.forEach((d) => this.load(d));
+      types.forEach((t) => this.objects.loadType(t));
+    });
+    return datasets.length + types.length;
   }
 
   loadOnStart() {
-    return this.loadMany(this.active().filter((d) => d.loadOnStart));
+    const datasets = this.active().filter((d) => d.loadOnStart);
+    const types = this.activeTypes().filter((t) => t.loadOnStart);
+    this.state.batch(() => {
+      datasets.forEach((d) => this.load(d));
+      for (const t of types) {
+        try {
+          this.objects.loadType(t);
+        } catch (e) {
+          console.error(`mokie: dati di test "${t.name}" non caricati: ${(e as Error).message}`);
+        }
+      }
+    });
+    return datasets.length + types.length;
   }
 
   loadCollection(collectionId: number) {
-    return this.loadMany(this.repos.listDatasets().filter((d) => d.collectionId === collectionId));
+    const datasets = this.repos.listDatasets().filter((d) => d.collectionId === collectionId);
+    const types = this.repos.listObjectTypes().filter((t) => t.collectionId === collectionId);
+    this.state.batch(() => {
+      datasets.forEach((d) => this.load(d));
+      types.forEach((t) => this.objects.loadType(t));
+    });
+    return datasets.length + types.length;
   }
 }

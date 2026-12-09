@@ -420,6 +420,36 @@ POST /payments/pay  → condizione state · pagamenti.{{headers.personid}} · ha
                       effetto   pull  · pagamenti.{{headers.personid}} · {"titleid":"{{body.titleid}}"}
 ```
 
+#### Oggetti
+
+Per dati con una struttura che si ripete (polizze, persone, sinistri), in **Test Data → Oggetti** si definisce un
+**tipo** e se ne creano le **istanze**:
+
+- **Campi.** Un campo può essere scritto a mano (testo, numero, sì/no, data), casuale o un riferimento. I campi casuali
+  sono: schema (`POL-######`: `#` cifra, `?` lettera, `*` lettera o cifra), valore da un elenco, numero o data in un
+  intervallo (`-1y`, `oggi`, `+30d`, `2025-01-01`), UUID e codice fiscale valido, calcolato da cognome, nome, data di
+  nascita e sesso di altri campi oppure casuale.
+- **Valori fissi.** I valori casuali vengono generati quando crei l'istanza, diversi da quelli delle altre istanze, e poi
+  restano fissi: ricaricare un'istanza riporta sempre lo stato agli stessi dati. **Rigenera** crea nuovi valori quando
+  serve, e un valore casuale si può anche scrivere a mano.
+- **Riferimenti.** Un campo *riferimento* punta a un'istanza di un altro tipo. Nel JSON se ne leggono i valori, ad esempio
+  il sinistro che riporta il numero della polizza: `{{polizza.numero}}`.
+- **JSON.** Il JSON di ogni istanza è un template Handlebars, con gli stessi helper dei mock (`{{json campo}}` scrive il
+  valore con le virgolette giuste). L'anteprima mostra il risultato su un'istanza.
+- **Stato.** Le istanze diventano gli elementi di un array a un percorso, es. `rinnovi.polizze`. **Carica tutte** riscrive
+  l'array; **Carica** su una riga riscrive solo l'elemento di quell'istanza, riconosciuto dal *campo chiave* (es.
+  `numero`), lasciando gli altri come sono.
+- **Come i dataset.** Si caricano anche con **Ripristina tutti**, all'avvio con *Carica all'avvio* e attivando la loro
+  collection. Tipi e istanze sono inclusi in export e import, con i riferimenti per nome.
+
+```
+Tipo Polizza   percorso rinnovi.polizze, chiave numero
+  numero      schema POL-######
+  prodotto    elenco AUTO01, CASA02
+  contraente  riferimento a Persona
+  JSON        { "numero": {{json numero}}, "prodotto": {{json prodotto}}, "cf": {{json contraente.cf}} }
+```
+
 ### Template di risposta (Handlebars, senza escaping HTML)
 
 | | |

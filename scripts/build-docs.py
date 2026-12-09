@@ -993,6 +993,53 @@ risposta:   {"paid": "{{body.titleid}}"}""")}
 titolo non c'è (già pagato o inesistente). Dopo un pagamento il dataset risulta <em>modificato</em>; <em>Ripristina</em>
 rimette tutti i titoli.</p>
 {note('<p>Per segnare un titolo come pagato invece di toglierlo, usa l\'effetto <code>update</code>: dove <code>{"titleid":"{{body.titleid}}"}</code>, modifiche <code>{"status":"PAID"}</code>.</p>', 'tip')}
+
+{h2('oggetti', 'Oggetti: tipi e istanze')}
+<p>Per dati con una struttura che si ripete (polizze, persone, sinistri), in <strong>Test Data → Oggetti</strong> si definisce un
+<strong>tipo</strong>, con i campi e il JSON che ogni istanza scrive nello stato, e se ne creano le <strong>istanze</strong>.</p>
+{table(['Campo', 'Valore'], [
+    ['Testo, numero, sì/no, data', 'Scritto nell\'istanza.'],
+    ['Schema', 'Casuale secondo uno schema: <code>POL-######</code> (<code>#</code> cifra, <code>?</code> lettera, <code>*</code> lettera o cifra, <code>\\</code> rende letterale il carattere seguente).'],
+    ['Valore da un elenco', 'Uno a caso tra quelli indicati, es. <code>AUTO01</code>, <code>CASA02</code>.'],
+    ['Numero o data in un intervallo', 'Numero con i decimali indicati; data tra due estremi: <code>AAAA-MM-GG</code>, <code>oggi</code>, <code>-30d</code>, <code>+2m</code>, <code>-1y</code>.'],
+    ['UUID', 'Un identificativo casuale.'],
+    ['Codice fiscale', 'Formalmente valido. Calcolato da cognome, nome, data di nascita e sesso di altri campi dell\'istanza, oppure casuale; il comune è un codice catastale (es. <code>H501</code>) o casuale.'],
+    ['Riferimento', 'Un\'istanza di un altro tipo (o dello stesso): nel JSON se ne leggono i valori, es. <code>{{polizza.numero}}</code>.'],
+])}
+<ul>
+  <li><strong>Valori fissi.</strong> I valori casuali vengono generati quando crei l'istanza, diversi da quelli delle altre
+  istanze, e poi restano fissi: ricaricare un'istanza riporta sempre lo stato agli stessi dati, e chi la richiama trova sempre
+  gli stessi valori. <strong>Rigenera</strong> crea nuovi valori; un valore casuale si può anche scrivere a mano.</li>
+  <li><strong>Modifiche al tipo.</strong> Rinominare un campo mantiene i valori delle istanze; un nuovo campo casuale riceve
+  subito un valore in tutte le istanze; rinominare un tipo aggiorna i riferimenti degli altri. Un'istanza o un tipo usati da
+  un riferimento non si possono eliminare.</li>
+  <li><strong>JSON.</strong> È un template Handlebars con gli stessi helper dei mock. <code>{{{{json campo}}}}</code> scrive il
+  valore con le virgolette giuste, <code>{{{{json riferimento}}}}</code> tutti i valori dell'istanza collegata,
+  <code>{{{{_name}}}}</code> il nome dell'istanza. Se è vuoto contiene tutti i campi. L'anteprima mostra il risultato su
+  un'istanza mentre scrivi.</li>
+  <li><strong>Nello stato.</strong> Le istanze diventano gli elementi di un array al percorso del tipo. <strong>Carica
+  tutte</strong> riscrive l'array; <strong>Carica</strong> su un'istanza riscrive solo il suo elemento, riconosciuto dal
+  <em>campo chiave</em> (es. <code>numero</code>), e lascia gli altri come sono.</li>
+  <li><strong>Come i dataset.</strong> Si caricano con <em>Ripristina tutti</em>, all'avvio con <em>Carica all'avvio</em> e
+  attivando la loro collection. Tipi e istanze sono inclusi in export e import, con i riferimenti per nome.</li>
+</ul>
+{code("""Tipo Persona   percorso anagrafica.persone, chiave cf
+  cognome, nome, nascita, sesso   testo / data
+  cf                              codice fiscale da cognome, nome, nascita, sesso
+
+Tipo Polizza   percorso rinnovi.polizze, chiave numero
+  numero      schema POL-######
+  prodotto    elenco AUTO01, CASA02, VITA03
+  contraente  riferimento a Persona
+
+JSON di Polizza
+{
+  "numero": {{json numero}},
+  "codiceProdotto": {{json prodotto}},
+  "contraente": { "cf": {{json contraente.cf}}, "nominativo": "{{contraente.nome}} {{contraente.cognome}}" }
+}""", 'esempio')}
+<p>Caricate, le polizze finiscono in <code>state.rinnovi.polizze</code> e i mock le leggono come il resto dello stato, ad
+esempio <code>{{{{json (find state.rinnovi.polizze "numero" query.numero)}}}}</code>.</p>
 ''')
 
 # =====================================================================================================

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ObjectTypeExportSchema } from './objects.ts';
 
 // In the browser the admin CSP forbids eval (`script-src 'self'`). Without this, Zod probes it once with
 // `Function("")`: the probe is caught, but the browser reports a CSP violation. jitless skips the probe; the server
@@ -269,8 +270,10 @@ export const ExportBundleSchema = z.object({
   mocks: z.array(MockInputSchema.omit({ collectionId: true }).extend({ collection: z.string().nullable().default(null) })).default([]),
   flowPages: z.array(FlowPageInputSchema).default([]),
   datasets: z.array(DatasetInputSchema.omit({ collectionId: true }).extend({ collection: z.string().nullable().default(null) })).default([]),
+  objectTypes: z.array(ObjectTypeExportSchema).default([]),
   state: z.record(z.string(), z.unknown()).optional(),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
 
 export { coerceCell, datasetValue } from './datasets.ts';
+export * from './objects.ts';

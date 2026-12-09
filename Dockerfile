@@ -27,7 +27,7 @@ RUN npm ci --omit=dev -w @mokie/server --ignore-scripts && npm cache clean --for
 # Distroless: solo Node e le librerie di sistema che usa (libc, libstdc++, libgcc), senza shell, apt, coreutils o npm.
 # Molte meno CVE da scanner e superficie d'attacco minima; le correzioni arrivano con i rilasci dell'immagine
 # (Dependabot propone il nuovo digest). Per il debug: `oc debug` o un container effimero, non `oc rsh`.
-FROM gcr.io/distroless/nodejs26-debian13@sha256:13e3ac17e2911d238622fea7808a7a161ba6b33a41e542ded6e399387e1dbc84
+FROM gcr.io/distroless/nodejs26-debian13@sha256:a307edfda334371b461bf80568737212ebe54ce19db8d52a258b97b89d9350ed
 LABEL org.opencontainers.image.title="Mokie" \
       org.opencontainers.image.description="Mock server con stato condiviso, proxy passthrough e flussi interattivi" \
       org.opencontainers.image.source="https://github.com/npcompleto/mokie" \

@@ -34,6 +34,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.ts';
 import { attempt, navigate, useEvent, useLoad } from '../hooks.ts';
 import { CodeEditor } from '../components/common.tsx';
+import { ObjectsView, TestDataSwitch } from './ObjectsView.tsx';
 
 type Row = Record<string, unknown>;
 
@@ -79,7 +80,12 @@ const toInput = (d: DatasetStatus): DatasetInput => {
 
 // ---------------------------------------------------------------- page
 
-export function TestDataPage({ id }: { id?: string }) {
+export function TestDataPage({ id, sub }: { id?: string; sub?: string }) {
+  if (id === 'objects') return <ObjectsView typeId={sub} />;
+  return <DatasetsView id={id} />;
+}
+
+function DatasetsView({ id }: { id?: string }) {
   const list = useLoad(api.datasets);
   const cols = useLoad(api.collections);
   useEvent('state', () => list.reload());
@@ -100,6 +106,7 @@ export function TestDataPage({ id }: { id?: string }) {
               Nuovo
             </Button>
           </Group>
+          <TestDataSwitch value="datasets" />
           <Text size="xs" c="dimmed">
             Dati di partenza dello stato condiviso. Caricando un dataset il suo contenuto viene scritto in{' '}
             <Code>state.&lt;percorso&gt;</Code>: da lì i mock lo leggono e lo modificano. <b>Ripristina</b> lo riporta al contenuto

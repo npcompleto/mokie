@@ -118,4 +118,27 @@ export const migrations: string[] = [
   /* 5: raw messages as they went over the wire */ `
   ALTER TABLE traffic ADD COLUMN wire TEXT;
   `,
+  /* 6: test objects (types and their instances) */ `
+  CREATE TABLE object_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    fields TEXT NOT NULL DEFAULT '[]',
+    template TEXT NOT NULL DEFAULT '',
+    target TEXT NOT NULL,
+    key_field TEXT NOT NULL DEFAULT '',
+    collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
+    load_on_start INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE object_instances (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type_id INTEGER NOT NULL REFERENCES object_types(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    field_values TEXT NOT NULL DEFAULT '{}',
+    position INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    UNIQUE (type_id, name)
+  );
+  `,
 ];
