@@ -5,6 +5,10 @@ import type {
   CollectionInput,
   Dataset,
   DatasetInput,
+  ObjectInstance,
+  ObjectInstanceInput,
+  ObjectType,
+  ObjectTypeInput,
   FlowPage,
   FlowPageInput,
   FlowSession,
@@ -335,6 +339,83 @@ export class Repos {
   }
   deleteDataset(id: number) {
     this.db.prepare('DELETE FROM datasets WHERE id = ?').run(id);
+  }
+
+  // ---------- test objects ----------
+  private toObjectType = (r: Row): ObjectType => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    fields: parse(r.fields, []),
+    template: r.template,
+    target: r.target,
+    keyField: r.key_field,
+    collectionId: r.collection_id ?? null,
+    loadOnStart: !!r.load_on_start,
+    updatedAt: r.updated_at,
+  });
+  private toObjectInstance = (r: Row): ObjectInstance => ({
+    id: r.id,
+    typeId: r.type_id,
+    name: r.name,
+    values: parse(r.field_values, {}),
+    position: r.position,
+  });
+  listObjectTypes(): ObjectType[] {
+    return (this.db.prepare('SELECT * FROM object_types ORDER BY name').all() as Row[]).map(this.toObjectType);
+  }
+  getObjectType(id: number): ObjectType | undefined {
+    const r = this.db.prepare('SELECT * FROM object_types WHERE id = ?').get(id) as Row | undefined;
+    return r && this.toObjectType(r);
+  }
+  getObjectTypeByName(name: string): ObjectType | undefined {
+    const r = this.db.prepare('SELECT * FROM object_types WHERE name = ?').get(name) as Row | undefined;
+    return r && this.toObjectType(r);
+  }
+  createObjectType(t: ObjectTypeInput): ObjectType {
+    const r = this.db
+      .prepare(
+        `INSERT INTO object_types (name, description, fields, template, target, key_field, collection_id, load_on_start, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(t.name, t.description, json(t.fields), t.template, t.target, t.keyField, t.collectionId, +t.loadOnStart, now());
+    return this.getObjectType(Number(r.lastInsertRowid))!;
+  }
+  updateObjectType(id: number, t: ObjectTypeInput): ObjectType | undefined {
+    this.db
+      .prepare(
+        `UPDATE object_types SET name=?, description=?, fields=?, template=?, target=?, key_field=?, collection_id=?, load_on_start=?, updated_at=? WHERE id=?`,
+      )
+      .run(t.name, t.description, json(t.fields), t.template, t.target, t.keyField, t.collectionId, +t.loadOnStart, now(), id);
+    return this.getObjectType(id);
+  }
+  deleteObjectType(id: number) {
+    this.db.prepare('DELETE FROM object_types WHERE id = ?').run(id);
+  }
+  listObjectInstances(typeId?: number): ObjectInstance[] {
+    const rows =
+      typeId === undefined
+        ? this.db.prepare('SELECT * FROM object_instances ORDER BY type_id, position, id').all()
+        : this.db.prepare('SELECT * FROM object_instances WHERE type_id = ? ORDER BY position, id').all(typeId);
+    return (rows as Row[]).map(this.toObjectInstance);
+  }
+  getObjectInstance(id: number): ObjectInstance | undefined {
+    const r = this.db.prepare('SELECT * FROM object_instances WHERE id = ?').get(id) as Row | undefined;
+    return r && this.toObjectInstance(r);
+  }
+  createObjectInstance(typeId: number, i: ObjectInstanceInput): ObjectInstance {
+    const { pos } = this.db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM object_instances WHERE type_id = ?').get(typeId) as Row;
+    const r = this.db
+      .prepare('INSERT INTO object_instances (type_id, name, field_values, position, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(typeId, i.name, json(i.values), pos, now());
+    return this.getObjectInstance(Number(r.lastInsertRowid))!;
+  }
+  updateObjectInstance(id: number, i: ObjectInstanceInput): ObjectInstance | undefined {
+    this.db.prepare('UPDATE object_instances SET name=?, field_values=?, updated_at=? WHERE id=?').run(i.name, json(i.values), now(), id);
+    return this.getObjectInstance(id);
+  }
+  deleteObjectInstance(id: number) {
+    this.db.prepare('DELETE FROM object_instances WHERE id = ?').run(id);
   }
 
   // ---------- traffic ----------

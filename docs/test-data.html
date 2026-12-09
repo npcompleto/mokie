@@ -19,7 +19,7 @@
 <aside class="sidebar"><h4>Introduzione</h4><a href="index.html">Panoramica</a><a href="installazione.html">Installazione e avvio</a><h4>Funzionalità</h4><a href="proxy.html">Proxy e backend</a><a href="traffico.html">Traffico</a><a href="mock.html">Mock e condizioni</a><a href="risposte.html">Risposte e template</a><a href="arricchimento.html">Arricchimento delle risposte</a><a href="stato.html">Stato condiviso ed effetti</a><a href="test-data.html" class="active">Test Data</a><a href="flussi.html">Flussi interattivi</a><a href="script.html">Script</a><h4>Riferimento</h4><a href="import-export.html">Import, export e API</a></aside>
 <main>
 <article class="content">
-<div class="eyebrow">Funzionalità</div><h1>Test Data</h1><p class="lead">I dataset sono i dati di partenza dello stato: un JSON o una tabella collegati a un percorso. Si caricano nello stato, i mock li modificano, e con un clic tornano come all'inizio.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#concetto">Come funziona</a></li><li><a href="#formati">JSON o tabella</a></li><li><a href="#caricamento">Quando viene caricato</a></li><li><a href="#esempio">Esempio completo: pagare un titolo</a></li></ul></nav>
+<div class="eyebrow">Funzionalità</div><h1>Test Data</h1><p class="lead">I dataset sono i dati di partenza dello stato: un JSON o una tabella collegati a un percorso. Si caricano nello stato, i mock li modificano, e con un clic tornano come all'inizio.</p><nav class="toc"><b>In questa pagina</b><ul><li><a href="#concetto">Come funziona</a></li><li><a href="#formati">JSON o tabella</a></li><li><a href="#caricamento">Quando viene caricato</a></li><li><a href="#esempio">Esempio completo: pagare un titolo</a></li><li><a href="#oggetti">Oggetti: tipi e istanze</a></li></ul></nav>
 <figure><img src="img/testdata.png" alt="Un dataset in forma di tabella, salvato nello stato come liste raggruppate per codice fiscale." loading="lazy"><figcaption>Un dataset in forma di tabella, salvato nello stato come liste raggruppate per codice fiscale.</figcaption></figure>
 
 <h2 id="concetto">Come funziona<a class="anchor" href="#concetto">#</a></h2>
@@ -74,6 +74,45 @@ risposta:   {"paid": "{{body.titleid}}"}</code></pre>
 titolo non c'è (già pagato o inesistente). Dopo un pagamento il dataset risulta <em>modificato</em>; <em>Ripristina</em>
 rimette tutti i titoli.</p>
 <div class="callout tip"><p>Per segnare un titolo come pagato invece di toglierlo, usa l'effetto <code>update</code>: dove <code>{"titleid":"{{body.titleid}}"}</code>, modifiche <code>{"status":"PAID"}</code>.</p></div>
+
+<h2 id="oggetti">Oggetti: tipi e istanze<a class="anchor" href="#oggetti">#</a></h2>
+<p>Per dati con una struttura che si ripete (polizze, persone, sinistri), in <strong>Test Data → Oggetti</strong> si definisce un
+<strong>tipo</strong>, con i campi e il JSON che ogni istanza scrive nello stato, e se ne creano le <strong>istanze</strong>.</p>
+<div class="table-wrap"><table><thead><tr><th>Campo</th><th>Valore</th></tr></thead><tbody><tr><td>Testo, numero, sì/no, data</td><td>Scritto nell'istanza.</td></tr><tr><td>Schema</td><td>Casuale secondo uno schema: <code>POL-######</code> (<code>#</code> cifra, <code>?</code> lettera, <code>*</code> lettera o cifra, <code>\</code> rende letterale il carattere seguente).</td></tr><tr><td>Valore da un elenco</td><td>Uno a caso tra quelli indicati, es. <code>AUTO01</code>, <code>CASA02</code>.</td></tr><tr><td>Numero o data in un intervallo</td><td>Numero con i decimali indicati; data tra due estremi: <code>AAAA-MM-GG</code>, <code>oggi</code>, <code>-30d</code>, <code>+2m</code>, <code>-1y</code>.</td></tr><tr><td>UUID</td><td>Un identificativo casuale.</td></tr><tr><td>Codice fiscale</td><td>Formalmente valido. Calcolato da cognome, nome, data di nascita e sesso di altri campi dell'istanza, oppure casuale; il comune è un codice catastale (es. <code>H501</code>) o casuale.</td></tr><tr><td>Riferimento</td><td>Un'istanza di un altro tipo (o dello stesso): nel JSON se ne leggono i valori, es. <code>{{polizza.numero}}</code>.</td></tr></tbody></table></div>
+<ul>
+  <li><strong>Valori fissi.</strong> I valori casuali vengono generati quando crei l'istanza, diversi da quelli delle altre
+  istanze, e poi restano fissi: ricaricare un'istanza riporta sempre lo stato agli stessi dati, e chi la richiama trova sempre
+  gli stessi valori. <strong>Rigenera</strong> crea nuovi valori; un valore casuale si può anche scrivere a mano.</li>
+  <li><strong>Modifiche al tipo.</strong> Rinominare un campo mantiene i valori delle istanze; un nuovo campo casuale riceve
+  subito un valore in tutte le istanze; rinominare un tipo aggiorna i riferimenti degli altri. Un'istanza o un tipo usati da
+  un riferimento non si possono eliminare.</li>
+  <li><strong>JSON.</strong> È un template Handlebars con gli stessi helper dei mock. <code>{{json campo}}</code> scrive il
+  valore con le virgolette giuste, <code>{{json riferimento}}</code> tutti i valori dell'istanza collegata,
+  <code>{{_name}}</code> il nome dell'istanza. Se è vuoto contiene tutti i campi. L'anteprima mostra il risultato su
+  un'istanza mentre scrivi.</li>
+  <li><strong>Nello stato.</strong> Le istanze diventano gli elementi di un array al percorso del tipo. <strong>Carica
+  tutte</strong> riscrive l'array; <strong>Carica</strong> su un'istanza riscrive solo il suo elemento, riconosciuto dal
+  <em>campo chiave</em> (es. <code>numero</code>), e lascia gli altri come sono.</li>
+  <li><strong>Come i dataset.</strong> Si caricano con <em>Ripristina tutti</em>, all'avvio con <em>Carica all'avvio</em> e
+  attivando la loro collection. Tipi e istanze sono inclusi in export e import, con i riferimenti per nome.</li>
+</ul>
+<div class="codetitle">esempio</div><pre><code>Tipo Persona   percorso anagrafica.persone, chiave cf
+  cognome, nome, nascita, sesso   testo / data
+  cf                              codice fiscale da cognome, nome, nascita, sesso
+
+Tipo Polizza   percorso rinnovi.polizze, chiave numero
+  numero      schema POL-######
+  prodotto    elenco AUTO01, CASA02, VITA03
+  contraente  riferimento a Persona
+
+JSON di Polizza
+{
+  "numero": {{json numero}},
+  "codiceProdotto": {{json prodotto}},
+  "contraente": { "cf": {{json contraente.cf}}, "nominativo": "{{contraente.nome}} {{contraente.cognome}}" }
+}</code></pre>
+<p>Caricate, le polizze finiscono in <code>state.rinnovi.polizze</code> e i mock le leggono come il resto dello stato, ad
+esempio <code>{{json (find state.rinnovi.polizze "numero" query.numero)}}</code>.</p>
 
 <nav class="pager"><a class="prev" href="stato.html"><small>← Precedente</small>Stato condiviso ed effetti</a><a class="next" href="flussi.html"><small>Successiva →</small>Flussi interattivi</a></nav>
 <footer class="site">Mokie è uno strumento di sviluppo e test: non esporlo su reti non fidate.</footer>

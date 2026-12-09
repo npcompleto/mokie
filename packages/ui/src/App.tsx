@@ -74,7 +74,7 @@ export function App() {
         {page === 'traffic' && <TrafficPage />}
         {page === 'mocks' && <MocksPage id={route[1]} />}
         {page === 'state' && <StatePage />}
-        {page === 'testdata' && <TestDataPage id={route[1]} />}
+        {page === 'testdata' && <TestDataPage id={route[1]} sub={route[2]} />}
         {page === 'flows' && <FlowsPage id={route[1]} />}
         {page === 'backends' && <BackendsPage />}
         {page === 'settings' && <SettingsPage />}
