@@ -2,7 +2,7 @@
 
 # ---------- build: compila la UI (servono le devDependencies) ----------
 # Immagine base fissata per digest (build riproducibili): Dependabot apre una PR quando ne esce una nuova.
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS build
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -15,7 +15,7 @@ RUN npm run build
 RUN mkdir /data-empty
 
 # ---------- deps: solo le dipendenze di runtime del server (+ @mokie/shared) ----------
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS deps
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
