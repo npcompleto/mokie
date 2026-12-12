@@ -11,9 +11,9 @@
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.0",
     "@codemirror/lang-json": "^6.0.0",
-    "@mantine/core": "^9.8.3",
+    "@mantine/core": "^9.9.0",
     "@mantine/hooks": "^9.8.3",
-    "@mantine/notifications": "^9.8.3",
+    "@mantine/notifications": "^9.9.0",
     "@mokie/shared": "*",
     "@tabler/icons-react": "^3.55.0",
     "@uiw/react-codemirror": "^4.25.14",
